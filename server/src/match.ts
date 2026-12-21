@@ -3,11 +3,11 @@ import { bus } from './events.js'
 import { advance, deliver, restore, startInnings, type InningsState, type Rng } from './engine.js'
 import { buildInnings, type InningsCard } from './scorecard.js'
 import { KINGS, STRIKERS } from './teams.js'
-import type { Ball, Delivery, MatchInfo, Team } from './types.js'
+import type { Ball, Delivery, MatchInfo, Score, Team } from './types.js'
 
 const WINDOW = 3000
 const COLUMNS =
-  'match_id, seq, innings, over, ball, legal, batter, bowler, runs, extras, extra_type, wicket, wicket_kind, out_player, commentary, created_at'
+  'match_id, seq, innings, over, ball, legal, batter, bowler, runs, extras, extra_type, wicket, wicket_kind, out_player, commentary, total_runs, total_wickets, total_balls, target, created_at'
 
 interface Live {
   info: MatchInfo
@@ -36,6 +36,7 @@ function rowToBall(r: any): Ball {
     wicketKind: r.wicket_kind,
     outPlayer: r.out_player,
     commentary: r.commentary,
+    score: { runs: r.total_runs, wickets: r.total_wickets, legalBalls: r.total_balls, target: r.target },
     createdAt: new Date(r.created_at).toISOString()
   }
 }
@@ -130,8 +131,13 @@ class MatchService {
     if (!last || last.innings !== d.innings || last.over !== d.over) {
       bus.emit('overStart', { matchId: id, innings: d.innings, over: d.over })
     }
-    const ball = this.append(live, d)
     const next = advance(state, d, live.info.overs)
+    const ball = this.append(live, d, {
+      runs: next.runs,
+      wickets: next.wickets,
+      legalBalls: next.legalBalls,
+      target: next.target
+    })
     live.state = next
     if (next.over !== state.over || next.done) {
       bus.emit('overEnd', { matchId: id, innings: d.innings, over: d.over })
@@ -140,23 +146,25 @@ class MatchService {
     return ball
   }
 
-  private append(live: Live, d: Delivery): Ball {
+  private append(live: Live, d: Delivery, score: Score): Ball {
     const ball: Ball = {
       ...d,
       matchId: live.info.id,
       seq: ++live.seq,
       commentary: null,
+      score,
       createdAt: new Date().toISOString()
     }
     this.index(live, ball)
     live.chain = live.chain
       .then(() =>
         pool.query(
-          `insert into balls (${COLUMNS}) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+          `insert into balls (${COLUMNS}) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
           [
             ball.matchId, ball.seq, ball.innings, ball.over, ball.ball, ball.legal, ball.batter,
             ball.bowler, ball.runs, ball.extras, ball.extraType, ball.wicket, ball.wicketKind,
-            ball.outPlayer, ball.commentary, ball.createdAt
+            ball.outPlayer, ball.commentary, score.runs, score.wickets, score.legalBalls, score.target,
+            ball.createdAt
           ]
         )
       )
@@ -186,11 +194,24 @@ class MatchService {
     return this.need(id).seq
   }
 
-  setCommentary(id: string, seq: number, text: string) {
-    const live = this.need(id)
-    const first = live.balls[0]
-    const ball = first ? live.balls[seq - first.seq] : undefined
+  applyCommentary(id: string, seq: number, text: string) {
+    const live = this.live.get(id)
+    const first = live?.balls[0]
+    const ball = first ? live!.balls[seq - first.seq] : undefined
     if (ball && ball.seq === seq) ball.commentary = text
+  }
+
+  ingest(ball: Ball) {
+    const live = this.live.get(ball.matchId)
+    if (!live || ball.seq <= live.seq) return
+    live.seq = ball.seq
+    this.index(live, ball)
+    this.rebuildState(live)
+  }
+
+  setCommentary(id: string, seq: number, text: string) {
+    this.need(id)
+    this.applyCommentary(id, seq, text)
     pool
       .query('update balls set commentary = $3 where match_id = $1 and seq = $2', [id, seq, text])
       .catch(err => console.error('commentary persist failed', err))

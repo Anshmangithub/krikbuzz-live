@@ -22,6 +22,7 @@ export function ball(partial: Partial<Ball> = {}): Ball {
     wicketKind: null,
     outPlayer: null,
     commentary: null,
+    score: { runs: 0, wickets: 0, legalBalls: 0, target: null },
     createdAt: new Date().toISOString(),
     ...partial
   }

@@ -1,3 +1,10 @@
+export interface Score {
+  runs: number
+  wickets: number
+  legalBalls: number
+  target: number | null
+}
+
 export type ExtraType = 'wide' | 'noball' | 'bye' | 'legbye'
 
 export interface Ball {
@@ -16,10 +23,11 @@ export interface Ball {
   wicketKind: string | null
   outPlayer: string | null
   commentary: string | null
+  score: Score
   createdAt: string
 }
 
-export type Delivery = Omit<Ball, 'matchId' | 'seq' | 'commentary' | 'createdAt'>
+export type Delivery = Omit<Ball, 'matchId' | 'seq' | 'commentary' | 'score' | 'createdAt'>
 
 export interface MatchInfo {
   id: string

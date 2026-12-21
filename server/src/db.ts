@@ -35,9 +35,17 @@ create table if not exists balls (
   wicket_kind text,
   out_player text,
   commentary text,
+  total_runs int not null default 0,
+  total_wickets int not null default 0,
+  total_balls int not null default 0,
+  target int,
   created_at timestamptz not null default now(),
   primary key (match_id, seq)
 );
+alter table balls add column if not exists total_runs int not null default 0;
+alter table balls add column if not exists total_wickets int not null default 0;
+alter table balls add column if not exists total_balls int not null default 0;
+alter table balls add column if not exists target int;
 create table if not exists predictions (
   id bigserial primary key,
   user_id uuid not null references users(id),
@@ -58,6 +66,24 @@ create table if not exists chat_messages (
   created_at timestamptz not null default now()
 );
 create index if not exists chat_match_idx on chat_messages (match_id, id desc);
+create index if not exists predictions_match_idx on predictions (match_id, innings, over);
+create table if not exists summaries (
+  match_id text not null,
+  innings int not null,
+  summary text not null,
+  highlights jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (match_id, innings)
+);
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  keys jsonb not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists kv (
+  key text primary key,
+  value text not null
+);
 `
 
 export async function migrate() {

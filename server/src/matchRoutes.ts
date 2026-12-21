@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requireRole } from './auth.js'
+import { cluster } from './cluster.js'
 import { matches } from './match.js'
 
 const since = z.object({ since: z.coerce.number().int().min(0).default(0) })
@@ -20,10 +21,14 @@ export async function matchRoutes(app: FastifyInstance) {
     return { balls: await matches.ballsSince(id, from) }
   })
 
-  app.post('/api/matches/:id/simulate', { preHandler: requireRole('admin') }, async req => {
+  app.post('/api/matches/:id/simulate', { preHandler: requireRole('admin') }, async (req, reply) => {
     const { id } = req.params as { id: string }
     matches.info(id)
     const { count } = simulate.parse(req.body ?? {})
+    if (cluster.clustered() && !cluster.isLeader()) {
+      cluster.forwardSimulate(id, count)
+      return reply.code(202).send({ generated: count, forwarded: true, lastSeq: matches.lastSeq(id) })
+    }
     for (let i = 0; i < count; i++) matches.bowl(id)
     return { generated: count, lastSeq: matches.lastSeq(id) }
   })

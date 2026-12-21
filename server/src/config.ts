@@ -20,5 +20,8 @@ export const config = {
   adminPassword: need('ADMIN_PASSWORD', 'admin12345'),
   ballIntervalMs: Number(process.env.BALL_INTERVAL_MS ?? 3000),
   geminiKey: process.env.GEMINI_API_KEY ?? '',
+  geminiModel: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
+  groqKey: process.env.GROQ_API_KEY ?? '',
+  groqModel: process.env.GROQ_MODEL ?? 'llama-3.3-70b-versatile',
   redisUrl: process.env.REDIS_URL ?? ''
 }
