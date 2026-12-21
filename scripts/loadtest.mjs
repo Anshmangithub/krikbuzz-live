@@ -1,4 +1,4 @@
-import WebSocket from '../server/node_modules/ws/wrapper.mjs'
+import WebSocket from 'ws'
 
 const base = process.argv[2] ?? 'ws://localhost:3000'
 const clients = Number(process.argv[3] ?? 50)
@@ -14,11 +14,14 @@ function connect(id, since) {
   const state = states[id] ?? (states[id] = { seqs: [], ws: null })
   const ws = new WebSocket(url)
   state.ws = ws
+  let replaying = since !== undefined
   ws.on('message', raw => {
     const m = JSON.parse(raw.toString())
+    if (m.type === 'ready') replaying = false
     if (m.type !== 'ball') return
     const now = Date.now()
     state.seqs.push(m.seq)
+    if (replaying) return
     if (!first.has(m.seq)) first.set(m.seq, now)
     last.set(m.seq, Math.max(last.get(m.seq) ?? 0, now))
     lag.push(now - new Date(m.createdAt).getTime())

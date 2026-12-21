@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { requireRole } from './auth.js'
 import { cluster } from './cluster.js'
 import { matches } from './match.js'
+import { firstOpen } from './predictions.js'
 
 const since = z.object({ since: z.coerce.number().int().min(0).default(0) })
 const simulate = z.object({ count: z.coerce.number().int().min(1).max(120).default(1) }).default({ count: 1 })
@@ -12,7 +13,12 @@ export async function matchRoutes(app: FastifyInstance) {
 
   app.get('/api/matches/:id', async req => {
     const { id } = req.params as { id: string }
-    return matches.snapshot(id)
+    const snap = matches.snapshot(id)
+    return {
+      ...snap,
+      recent: await matches.ballsSince(id, Math.max(0, snap.lastSeq - 40)),
+      prediction: firstOpen(snap.position, matches.info(id).overs)
+    }
   })
 
   app.get('/api/matches/:id/balls', async req => {

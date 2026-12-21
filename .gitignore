@@ -4,3 +4,5 @@ dist
 .pgdata
 *.log
 .pgdev.log
+.shots
+.run.log

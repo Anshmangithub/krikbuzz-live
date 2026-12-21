@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: krikbuzz
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+  app1: &app
+    build: .
+    environment: &env
+      DATABASE_URL: postgres://postgres:postgres@db:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: local-dev-secret
+      ADMIN_PASSWORD: admin12345
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "3001:3000"
+  app2:
+    <<: *app
+    ports:
+      - "3002:3000"

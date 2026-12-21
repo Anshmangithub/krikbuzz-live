@@ -1,0 +1,129 @@
+import { useState, type KeyboardEvent } from 'react'
+import { Ask } from './components/Ask'
+import { AuthDialog } from './components/AuthDialog'
+import { Chat } from './components/Chat'
+import { Feed } from './components/Feed'
+import { Header } from './components/Header'
+import { Predict } from './components/Predict'
+import { Scorecard } from './components/Scorecard'
+import { Scoreboard } from './components/Scoreboard'
+import { ErrorState } from './components/ui'
+import { useMatch } from './hooks/useMatch'
+import { nextOver } from './lib/format'
+import { useToast } from './lib/toast'
+
+const MATCH_ID = 'demo'
+
+const TABS = [
+  { id: 'feed', label: 'Feed', icon: 'M4 6h16M4 12h16M4 18h10', mobileOnly: true },
+  { id: 'card', label: 'Card', icon: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4' },
+  { id: 'predict', label: 'Predict', icon: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z' },
+  { id: 'chat', label: 'Chat', icon: 'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z' },
+  { id: 'ask', label: 'Ask', icon: 'M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01' }
+] as const
+
+type Tab = (typeof TABS)[number]['id']
+
+function TabBar({ tab, setTab, desktop }: { tab: Tab; setTab: (t: Tab) => void; desktop?: boolean }) {
+  const tabs = TABS.filter(t => !desktop || !('mobileOnly' in t))
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = tabs.findIndex(t => t.id === tab)
+    if (e.key === 'ArrowRight') setTab(tabs[(i + 1) % tabs.length].id)
+    if (e.key === 'ArrowLeft') setTab(tabs[(i - 1 + tabs.length) % tabs.length].id)
+  }
+  return (
+    <div
+      role="tablist"
+      aria-label="Match sections"
+      onKeyDown={onKey}
+      className={
+        desktop
+          ? 'mb-4 hidden gap-1 rounded-2xl border border-line bg-panel p-1 lg:flex'
+          : 'fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden'
+      }
+    >
+      {tabs.map(t => (
+        <button
+          key={t.id}
+          role="tab"
+          aria-selected={tab === t.id}
+          tabIndex={tab === t.id ? 0 : -1}
+          onClick={() => setTab(t.id)}
+          className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold transition lg:flex-row lg:justify-center lg:gap-2 lg:py-2 lg:text-sm ${
+            tab === t.id ? 'text-brand lg:bg-brand/15' : 'text-muted hover:text-ink'
+          }`}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={t.icon} />
+          </svg>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function App() {
+  const toast = useToast()
+  const [tab, setTab] = useState<Tab>(() => {
+    const h = location.hash.slice(1)
+    return TABS.some(t => t.id === h) ? (h as Tab) : 'feed'
+  })
+  const { state, refresh } = useMatch(MATCH_ID, {
+    onWicket: b => toast(`WICKET! ${b.outPlayer} ${b.wicketKind}, b ${b.bowler}`, 'wicket')
+  })
+
+  const last = state.balls.at(-1)
+  const overs = state.match?.overs ?? 5
+  const target = last ? nextOver(last, overs) : state.prediction
+  const desktopTab: Exclude<Tab, 'feed'> = tab === 'feed' ? 'card' : tab
+
+  const panel = (t: Tab) => {
+    switch (t) {
+      case 'card':
+        return <Scorecard cards={state.scorecard} summaries={state.summaries} match={state.match} lastSeq={state.lastSeq} refresh={refresh} />
+      case 'predict':
+        return <Predict matchId={MATCH_ID} match={state.match} target={target} tick={state.overTick} leaderboard={state.leaderboard} refresh={refresh} />
+      case 'chat':
+        return <Chat matchId={MATCH_ID} messages={state.chat} />
+      case 'ask':
+        return <Ask matchId={MATCH_ID} />
+      default:
+        return null
+    }
+  }
+
+  return (
+    <div className="min-h-screen pb-24 lg:pb-8">
+      <Header conn={state.conn} />
+      {state.conn === 'offline' && (
+        <div role="status" className="bg-gold/15 px-4 py-2 text-center text-sm font-semibold text-gold">
+          You're offline. Showing the last saved scorecard; live updates resume when you reconnect.
+        </div>
+      )}
+      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-[1.05fr_1fr]">
+        {state.error ? (
+          <div className="lg:col-span-2">
+            <ErrorState message={state.error} onRetry={refresh} />
+          </div>
+        ) : (
+          <>
+            <div className="min-w-0 space-y-4">
+              <Scoreboard state={state} />
+              <div className={tab === 'feed' ? 'block' : 'hidden lg:block'}>
+                <Feed balls={state.balls} match={state.match} loading={state.loading} />
+              </div>
+              <div className={`lg:hidden ${tab === 'feed' ? 'hidden' : 'block'}`}>{panel(tab)}</div>
+            </div>
+            <div className="hidden min-w-0 lg:block">
+              <TabBar tab={desktopTab} setTab={setTab} desktop />
+              {panel(desktopTab)}
+            </div>
+          </>
+        )}
+      </main>
+      <TabBar tab={tab} setTab={setTab} />
+      <AuthDialog />
+    </div>
+  )
+}
