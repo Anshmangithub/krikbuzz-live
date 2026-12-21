@@ -6,17 +6,24 @@ export const runRate = (runs: number, legalBalls: number) =>
   legalBalls ? ((runs * 6) / legalBalls).toFixed(2) : '0.00'
 
 export function chip(b: Ball): { label: string; tone: string } {
-  if (b.wicket) return { label: 'W', tone: 'bg-red-500 text-white' }
+  if (b.wicket) return { label: 'W', tone: 'bg-wicket text-white' }
   const total = b.runs + b.extras
-  if (b.extraType === 'wide') return { label: total > 1 ? `${total}Wd` : 'Wd', tone: 'bg-amber-400/20 text-amber-300' }
-  if (b.extraType === 'noball') return { label: b.runs ? `${total}Nb` : 'Nb', tone: 'bg-amber-400/20 text-amber-300' }
-  if (b.extraType === 'bye') return { label: `${b.extras}B`, tone: 'bg-sky-400/15 text-sky-300' }
-  if (b.extraType === 'legbye') return { label: `${b.extras}Lb`, tone: 'bg-sky-400/15 text-sky-300' }
-  if (b.runs === 6) return { label: '6', tone: 'bg-fuchsia-500 text-white' }
-  if (b.runs === 4) return { label: '4', tone: 'bg-blue-500 text-white' }
-  if (b.runs === 0) return { label: '•', tone: 'bg-white/5 text-muted' }
-  return { label: String(b.runs), tone: 'bg-white/10 text-ink' }
+  if (b.extraType === 'wide') return { label: total > 1 ? `${total}Wd` : 'Wd', tone: 'bg-gold/20 text-gold' }
+  if (b.extraType === 'noball') return { label: b.runs ? `${total}Nb` : 'Nb', tone: 'bg-gold/20 text-gold' }
+  if (b.extraType === 'bye') return { label: `${b.extras}B`, tone: 'bg-four/20 text-four' }
+  if (b.extraType === 'legbye') return { label: `${b.extras}Lb`, tone: 'bg-four/20 text-four' }
+  if (b.runs === 6) return { label: '6', tone: 'bg-brand text-[#02130d]' }
+  if (b.runs === 4) return { label: '4', tone: 'bg-four text-white' }
+  if (b.runs === 0) return { label: '•', tone: 'bg-line text-muted' }
+  return { label: String(b.runs), tone: 'bg-[#243b55] text-ink' }
 }
+
+export const shortName = (team: string) =>
+  team
+    .split(' ')
+    .map(w => w[0])
+    .join('')
+    .toUpperCase()
 
 export function describe(b: Ball) {
   if (b.wicket) return `OUT, ${b.outPlayer} ${b.wicketKind}`

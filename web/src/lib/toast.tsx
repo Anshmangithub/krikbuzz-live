@@ -11,8 +11,8 @@ export const useToast = () => useContext(Ctx)
 
 const TONES = {
   info: 'border-line bg-panel text-ink',
-  wicket: 'border-red-500/50 bg-red-950 text-red-100',
-  good: 'border-brand/50 bg-emerald-950 text-emerald-100'
+  wicket: 'border-wicket/50 bg-[#2a0f1c] text-[#ffd5dd]',
+  good: 'border-brand/50 bg-[#062a22] text-[#c7ffe9]'
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {

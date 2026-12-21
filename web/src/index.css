@@ -1,14 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #070b10;
-  --color-panel: #0e1520;
-  --color-panel2: #131d2b;
-  --color-line: #1d2a3b;
-  --color-ink: #e8eef5;
-  --color-muted: #8799ad;
-  --color-brand: #22c55e;
-  --color-gold: #f5b942;
+  --color-bg: #071426;
+  --color-panel: #0d1b2a;
+  --color-panel2: #142438;
+  --color-secondary: #00bfa6;
+  --color-line: #1e344b;
+  --color-ink: #f8fafc;
+  --color-muted: #94a3b8;
+  --color-brand: #00d68f;
+  --color-gold: #ffc857;
+  --color-wicket: #ff4565;
+  --color-four: #3685ff;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -26,7 +29,8 @@ body {
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 500px at 50% -10%, rgba(34, 197, 94, 0.12), transparent 60%),
+    radial-gradient(900px 420px at 70% -8%, rgba(54, 133, 255, 0.14), transparent 60%),
+    radial-gradient(700px 400px at 0% 100%, rgba(0, 214, 143, 0.1), transparent 60%),
     var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
@@ -45,9 +49,17 @@ body {
 }
 
 .card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0)), var(--color-panel);
+  background: var(--color-panel);
   border: 1px solid var(--color-line);
   border-radius: 18px;
+}
+
+.hero {
+  background:
+    radial-gradient(420px 220px at 12% 105%, rgba(124, 58, 237, 0.4), transparent 70%),
+    radial-gradient(420px 220px at 92% 105%, rgba(54, 133, 255, 0.4), transparent 70%),
+    radial-gradient(500px 200px at 50% -20%, rgba(255, 255, 255, 0.16), transparent 70%),
+    linear-gradient(180deg, #0b2036, #08182a);
 }
 
 .btn {
@@ -71,10 +83,10 @@ body {
 }
 .btn-primary {
   background: var(--color-brand);
-  color: #04130a;
+  color: #02130d;
 }
 .btn-primary:hover:not(:disabled) {
-  background: #3bd877;
+  background: #2be3a2;
 }
 .btn-ghost {
   background: rgba(255, 255, 255, 0.05);
@@ -143,10 +155,10 @@ body {
 @keyframes pulse-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
+    box-shadow: 0 0 0 0 rgba(0, 214, 143, 0.55);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
+    box-shadow: 0 0 0 6px rgba(0, 214, 143, 0);
   }
 }
 .live-dot {

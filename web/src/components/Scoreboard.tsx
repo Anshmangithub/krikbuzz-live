@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { chip, formatOvers, runRate } from '../lib/format'
+import { formatOvers, runRate, shortName } from '../lib/format'
 import type { MatchState } from '../hooks/useMatch'
+import { Crest } from './Crest'
 import { Skeleton } from './ui'
 
 function useFlash(value: unknown) {
@@ -31,88 +32,91 @@ export function Scoreboard({ state }: { state: MatchState }) {
 
   if (!match) {
     return (
-      <div className="card p-5">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="mt-4 h-14 w-44" />
-        <Skeleton className="mt-4 h-8 w-full" />
+      <div className="card p-6">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="mx-auto mt-6 h-16 w-52" />
+        <Skeleton className="mt-6 h-10 w-full" />
       </div>
     )
   }
 
-  const team = innings % 2 === 1 ? match.teamA : match.teamB
-  const opponent = innings % 2 === 1 ? match.teamB : match.teamA
+  const firstBatting = innings % 2 === 1
+  const batting = firstBatting ? match.teamA : match.teamB
+  const opponent = firstBatting ? match.teamB : match.teamA
   const first = scorecard.find(c => c.innings === innings - 1)
   const needed = target !== null ? target - runs : null
   const ballsLeft = match.overs * 6 - legal
   const required = needed !== null && ballsLeft > 0 ? ((needed * 6) / ballsLeft).toFixed(2) : null
-  const thisOver = last ? balls.filter(b => b.innings === last.innings && b.over === last.over) : []
-  const overDone = !!last && last.legal && last.ball === 6
+
+  const side = (name: string, s: 'a' | 'b') => {
+    const isBatting = name === batting
+    const done = name === opponent && first ? first : null
+    return (
+      <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+        <Crest side={s} size={72} dim={!isBatting} />
+        <p className="text-lg font-black leading-none">{shortName(name)}</p>
+        <p className="hidden max-w-full truncate text-xs font-semibold text-muted sm:block">{name}</p>
+        {done && (
+          <p className="num text-xs font-semibold text-muted">
+            {done.runs}/{done.wickets} ({done.overs})
+          </p>
+        )}
+        {isBatting && <span className="rounded-full bg-brand/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">batting</span>}
+      </div>
+    )
+  }
 
   return (
-    <section className="card relative overflow-hidden p-5" aria-label="Live scoreboard">
-      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand/10 blur-3xl" />
-      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-muted">
-        <span>
-          {match.teamA} vs {match.teamB}
+    <section className="card hero relative overflow-hidden p-5 sm:p-6" aria-label="Live scoreboard">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-2 rounded-full border border-line bg-black/30 px-3 py-1.5 text-sm font-bold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#ffc857" aria-hidden="true">
+            <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" />
+          </svg>
+          Krikbuzz T5 League
         </span>
-        <span>Innings {((innings - 1) % 2) + 1}</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-muted">Innings {((innings - 1) % 2) + 1}</span>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div>
-          <div className="text-sm font-semibold text-muted">{team} batting</div>
-          <div className="num mt-1 flex items-baseline gap-1 text-6xl font-black leading-none tracking-tight" role="status" aria-live="polite" aria-atomic="true">
-            <span className={flashRuns ? 'flash' : ''}>{runs}</span>
+      <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        {side(match.teamA, 'a')}
+        <div className="text-center">
+          <div className="num flex items-baseline justify-center gap-1 font-black leading-none tracking-tight" role="status" aria-live="polite" aria-atomic="true">
+            <span className={`text-6xl sm:text-7xl ${flashRuns ? 'flash' : ''}`}>{runs}</span>
             <span className="text-4xl text-muted">/</span>
-            <span className={`text-4xl ${flashWkts ? 'flash' : ''}`}>{wickets}</span>
+            <span className={`text-5xl ${flashWkts ? 'flash' : ''}`}>{wickets}</span>
             <span className="sr-only">
-              {runs} runs for {wickets} wickets in {formatOvers(legal)} overs
+              {batting} {runs} runs for {wickets} wickets in {formatOvers(legal)} overs
             </span>
           </div>
+          <p className="num mt-2 text-lg font-semibold text-muted">({formatOvers(legal)} ov)</p>
         </div>
-        <dl className="num grid grid-cols-2 gap-x-5 gap-y-1 text-right text-sm">
-          <dt className="text-muted">Overs</dt>
-          <dd className="font-bold">
-            {formatOvers(legal)}
-            <span className="text-muted"> / {match.overs}</span>
-          </dd>
-          <dt className="text-muted">Run rate</dt>
-          <dd className="font-bold">{runRate(runs, legal)}</dd>
-          {required && (
-            <>
-              <dt className="text-muted">Req. rate</dt>
-              <dd className="font-bold text-gold">{required}</dd>
-            </>
-          )}
-        </dl>
+        {side(match.teamB, 'b')}
       </div>
 
-      {target !== null && needed !== null && (
-        <p className="mt-3 rounded-xl bg-gold/10 px-3 py-2 text-sm font-semibold text-gold">
-          {needed > 0
-            ? `${team} need ${needed} run${needed === 1 ? '' : 's'} from ${ballsLeft} ball${ballsLeft === 1 ? '' : 's'} to beat ${opponent} (target ${target})`
-            : `${team} have passed the target of ${target}`}
-        </p>
-      )}
-      {first && target !== null && (
-        <p className="mt-2 text-xs text-muted">
-          {opponent} {first.runs}/{first.wickets} ({first.overs})
-        </p>
-      )}
+      <p className="num mt-4 text-center text-sm text-muted">
+        Run Rate: <span className="font-bold text-ink">{runRate(runs, legal)}</span>
+        {target !== null && (
+          <>
+            <span className="mx-2">|</span>Target: <span className="font-bold text-ink">{target}</span>
+          </>
+        )}
+        {required && (
+          <>
+            <span className="mx-2">|</span>Req: <span className="font-bold text-gold">{required}</span>
+          </>
+        )}
+      </p>
 
-      <div className="mt-4 flex items-center gap-2">
-        <span className="text-xs font-bold uppercase tracking-wider text-muted">{overDone ? 'Last over' : 'This over'}</span>
-        <ol className="flex flex-wrap gap-1.5" aria-label="Deliveries this over">
-          {thisOver.length === 0 && <li className="text-sm text-muted">Waiting for the first ball…</li>}
-          {thisOver.map(b => {
-            const c = chip(b)
-            return (
-              <li key={b.seq} className={`slide num flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-xs font-extrabold ${c.tone}`}>
-                {c.label}
-              </li>
-            )
-          })}
-        </ol>
+      <div className="mx-auto mt-4 flex max-w-xl items-center justify-center gap-2 rounded-2xl border border-gold/20 bg-black/35 px-4 py-3 text-center text-sm font-bold text-gold">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="shrink-0">
+          <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+        </svg>
+        {target !== null && needed !== null
+          ? needed > 0
+            ? `${batting} need ${needed} run${needed === 1 ? '' : 's'} from ${ballsLeft} ball${ballsLeft === 1 ? '' : 's'} to win`
+            : `${batting} have passed the target of ${target}`
+          : `${batting} are setting the target`}
       </div>
     </section>
   )

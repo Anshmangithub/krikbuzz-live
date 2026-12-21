@@ -15,7 +15,7 @@ function pointsChip(p: MyPrediction) {
   if (p.points === null) return <span className="rounded-md bg-white/10 px-2 py-0.5 text-xs text-muted">pending</span>
   if (p.points === 10) return <span className="rounded-md bg-brand/20 px-2 py-0.5 text-xs font-bold text-brand">+10</span>
   if (p.points === 3) return <span className="rounded-md bg-gold/20 px-2 py-0.5 text-xs font-bold text-gold">+3</span>
-  return <span className="rounded-md bg-red-500/15 px-2 py-0.5 text-xs font-bold text-red-300">0</span>
+  return <span className="rounded-md bg-wicket/15 px-2 py-0.5 text-xs font-bold text-wicket">0</span>
 }
 
 export function Predict({

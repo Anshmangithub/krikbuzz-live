@@ -71,7 +71,7 @@ export function AuthDialog() {
           </label>
           {mode === 'signup' && <p className="-mt-1 text-xs text-muted">At least 8 characters.</p>}
           {error && (
-            <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            <p role="alert" className="rounded-lg bg-wicket/10 px-3 py-2 text-sm text-wicket">
               {error}
             </p>
           )}

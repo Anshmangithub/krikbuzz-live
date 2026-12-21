@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { InningsCard, MatchInfo, Summary } from '../types'
+import { Crest } from './Crest'
 import { Empty, Section } from './ui'
 
 export function Scorecard({
@@ -28,32 +29,36 @@ export function Scorecard({
 
   return (
     <div className="space-y-4">
-      <Section
-        title="Scorecard"
-        right={
-          <div role="tablist" aria-label="Innings" className="flex gap-1">
+      <section className="card overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 pt-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Crest side={current.battingTeam === match?.teamA ? 'a' : 'b'} size={44} />
+            <h2 className="truncate text-lg font-extrabold">{current.battingTeam}</h2>
+          </div>
+          <label className="sr-only" htmlFor="innings-pick">Innings</label>
+          <select
+            id="innings-pick"
+            value={current.innings}
+            onChange={e => setPick(Number(e.target.value))}
+            className="rounded-full border border-line bg-panel2 px-4 py-2 text-sm font-semibold"
+          >
             {cards.map(c => (
-              <button
-                key={c.innings}
-                role="tab"
-                aria-selected={c.innings === current.innings}
-                className={`rounded-lg px-3 py-1 text-xs font-bold ${c.innings === current.innings ? 'bg-brand text-black' : 'bg-white/5 text-muted'}`}
-                onClick={() => setPick(c.innings)}
-              >
-                {c.battingTeam.split(' ')[0]}
-              </button>
+              <option key={c.innings} value={c.innings}>
+                Innings {((c.innings - 1) % 2) + 1}
+              </option>
             ))}
-          </div>
-        }
-      >
-        <div className="px-4 pt-4">
-          <div className="num text-2xl font-black">
+          </select>
+        </div>
+        <div className="px-5 pt-4">
+          <div className="num text-4xl font-black">
             {current.runs}/{current.wickets}
-            <span className="ml-2 text-sm font-semibold text-muted">
-              ({current.overs} ov, RR {current.runRate.toFixed(2)}
-              {current.complete ? ', innings complete' : ''})
-            </span>
+            <span className="ml-3 text-xl font-semibold text-muted">({current.overs} ov)</span>
           </div>
+          <p className="num mt-2 text-sm text-muted">
+            CRR: {current.runRate.toFixed(2)}
+            {current.target !== null && <> <span className="mx-1.5">|</span> Target: {current.target}</>}
+            {current.complete && <> <span className="mx-1.5">|</span> {current.runs} runs (completed)</>}
+          </p>
         </div>
         <div className="overflow-x-auto px-2 py-3">
           <table className="num w-full min-w-[420px] text-sm">
@@ -71,11 +76,11 @@ export function Scorecard({
             <tbody>
               {current.batters.map(b => (
                 <tr key={b.name} className="border-t border-line/60">
-                  <th scope="row" className="px-2 py-2 text-left font-semibold">
+                  <th scope="row" className="px-2 py-2.5 text-left font-bold">
                     {b.name}
                     <div className="text-xs font-normal text-muted">{b.out ? b.dismissal : 'batting'}</div>
                   </th>
-                  <td className="px-2 text-right font-extrabold">{b.runs}</td>
+                  <td className="px-2 text-right text-base font-extrabold">{b.runs}</td>
                   <td className="px-2 text-right">{b.balls}</td>
                   <td className="px-2 text-right">{b.fours}</td>
                   <td className="px-2 text-right">{b.sixes}</td>
@@ -115,7 +120,7 @@ export function Scorecard({
             </tbody>
           </table>
         </div>
-      </Section>
+      </section>
 
       {summary && (
         <Section title="AI innings summary">

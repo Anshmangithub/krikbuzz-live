@@ -78,7 +78,7 @@ export function Chat({ matchId, messages }: { matchId: string; messages: ChatMes
       </div>
       <form onSubmit={send} className="border-t border-line p-3">
         {error && (
-          <p role="alert" className="mb-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <p role="alert" className="mb-2 rounded-lg bg-wicket/10 px-3 py-2 text-sm text-wicket">
             {error}
           </p>
         )}

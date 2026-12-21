@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../lib/api'
 import { Empty, Section } from './ui'
 
@@ -14,7 +14,7 @@ const SUGGESTIONS = ['Who is the top scorer?', "What's the score?", 'Who is the 
 
 const Recognition: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
 
-export function Ask({ matchId }: { matchId: string }) {
+export function Ask({ matchId, seed }: { matchId: string; seed: { text: string; n: number } }) {
   const [text, setText] = useState('')
   const [entries, setEntries] = useState<Entry[]>([])
   const [busy, setBusy] = useState(false)
@@ -58,6 +58,10 @@ export function Ask({ matchId }: { matchId: string }) {
     rec.start()
   }
 
+  useEffect(() => {
+    if (seed.n > 0) submit(seed.text)
+  }, [seed.n])
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     submit(text)
@@ -80,7 +84,7 @@ export function Ask({ matchId }: { matchId: string }) {
           {Recognition && (
             <button
               type="button"
-              className={`btn btn-ghost !px-3 ${listening ? '!border-red-400 !text-red-300' : ''}`}
+              className={`btn btn-ghost !px-3 ${listening ? '!border-red-400 !text-wicket' : ''}`}
               onClick={listen}
               aria-label={listening ? 'Listening' : 'Ask by voice'}
               aria-pressed={listening}
@@ -112,7 +116,7 @@ export function Ask({ matchId }: { matchId: string }) {
               <p className="ml-auto w-fit max-w-[85%] rounded-2xl bg-brand/20 px-3.5 py-2 text-sm">{en.question}</p>
               <div className="max-w-[92%] rounded-2xl bg-panel2 px-3.5 py-2.5 text-sm">
                 {en.error ? (
-                  <span className="text-red-300">{en.error}</span>
+                  <span className="text-wicket">{en.error}</span>
                 ) : en.answer ? (
                   <>
                     {en.answer}
