@@ -2,6 +2,7 @@ import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import { ZodError } from 'zod'
 import { authRoutes } from './auth.js'
+import { matchRoutes } from './matchRoutes.js'
 
 export async function buildApp() {
   const app = Fastify({ logger: false, bodyLimit: 64 * 1024 })
@@ -18,5 +19,6 @@ export async function buildApp() {
 
   app.get('/api/health', async () => ({ status: 'ok' }))
   await app.register(authRoutes)
+  await app.register(matchRoutes)
   return app
 }

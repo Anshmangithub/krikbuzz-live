@@ -18,6 +18,7 @@ export const config = {
   jwtSecret: need('JWT_SECRET', 'dev-secret-change-me'),
   adminEmail: process.env.ADMIN_EMAIL ?? 'admin@krikbuzz.live',
   adminPassword: need('ADMIN_PASSWORD', 'admin12345'),
+  ballIntervalMs: Number(process.env.BALL_INTERVAL_MS ?? 3000),
   geminiKey: process.env.GEMINI_API_KEY ?? '',
   redisUrl: process.env.REDIS_URL ?? ''
 }
