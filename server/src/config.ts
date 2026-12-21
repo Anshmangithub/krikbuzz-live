@@ -1,0 +1,23 @@
+try {
+  process.loadEnvFile(new URL('../../.env', import.meta.url))
+} catch {}
+
+const prod = process.env.NODE_ENV === 'production'
+
+function need(name: string, dev: string): string {
+  const v = process.env[name]
+  if (v) return v
+  if (prod) throw new Error(`${name} is required`)
+  return dev
+}
+
+export const config = {
+  prod,
+  port: Number(process.env.PORT ?? 3000),
+  databaseUrl: need('DATABASE_URL', 'postgres://postgres:postgres@localhost:54329/krikbuzz'),
+  jwtSecret: need('JWT_SECRET', 'dev-secret-change-me'),
+  adminEmail: process.env.ADMIN_EMAIL ?? 'admin@krikbuzz.live',
+  adminPassword: need('ADMIN_PASSWORD', 'admin12345'),
+  geminiKey: process.env.GEMINI_API_KEY ?? '',
+  redisUrl: process.env.REDIS_URL ?? ''
+}
