@@ -1,6 +1,8 @@
 # Krikbuzz Live
 
-A real-time cricket match centre: live scoreboard, ball-by-ball feed with AI commentary, over predictions with a live leaderboard, fan chat with AI moderation, and "Ask the match". A simulator keeps the `demo` match live forever (a ball every 3 seconds).
+A real-time cricket match centre: live scoreboard, ball-by-ball feed with AI commentary, over predictions with a live leaderboard, fan chat with AI moderation, and "Ask the match". A simulator keeps the `demo` match live forever (a ball every 2.5 seconds).
+
+**Live demo:** _add your deployed URL here_ &nbsp;|&nbsp; **Design:** see [ARCHITECTURE.md](ARCHITECTURE.md)
 
 TypeScript end to end: Fastify and `ws` on Node 22, Postgres, React + Vite + Tailwind PWA.
 
@@ -36,6 +38,43 @@ Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` are seeded on boot (defaults `admin@krik
 | `POST /api/matches/:id/simulate` | admin only, `{ count }` bowls extra balls now |
 | `GET /api/matches/:id/summaries` | AI innings summaries with 3 highlights |
 | `POST /api/push/subscribe` | Web Push subscription for wicket alerts |
+
+## Feature status
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| M1 Auth and roles (fan, admin enforced on the server) | Done | contract tests for 401, 403, role escalation |
+| M2 Live feed, sequenced balls, correct scorecard | Done | engine and scorecard unit tests |
+| M3 Realtime fan-out under 1 s, replay on reconnect | Done | 50-client load test, browser offline/reconnect check |
+| M4 Predictions: lock, one per over, scoring, live leaderboard | Done | race and scoring tests |
+| M5 Fan chat: realtime, 5 per 10 s, AI moderation (422) | Done | contract tests, browser check |
+| M6a AI commentary for every ball, never blocking | Done | grounded batch generation with template fallback |
+| M6b Ask the match, grounded, refuses the rest | Done | answer and refusal tests |
+| M7 Responsive UI, states, keyboard and screen reader basics | Done | axe-core audit with zero violations on every tab |
+| G1 Two instances with Redis pub/sub | Done | cluster test incl. failover, Docker Compose run |
+| G2 AI innings summary with 3 highlights | Done | summaries endpoint and tests |
+| Bonus: wicket push, offline PWA, voice Ask | Done | push mocked at the push service, offline reload and voice stubbed in the browser test |
+
+## Test logins
+
+- **Fan:** sign up in the app (any email, password of 8 or more characters), or `POST /api/auth/signup`.
+- **Admin:** email from `ADMIN_EMAIL`, password from `ADMIN_PASSWORD` (see `.env.example`). Local development defaults are `admin@krikbuzz.live` / `admin12345` when no `.env` overrides them. Admin-only call: `POST /api/matches/demo/simulate` with `{ "count": 10 }`.
+- Deployed credentials: _add the ones you give evaluators here_.
+
+## AI usage log
+
+**AI used to build this project.** The code, tests and documentation were produced with an AI coding assistant (Claude Code) working in this repository, directed and reviewed by the repository owner. This includes the architecture, server, frontend, tests and scripts. All commits are made under the owner's account.
+
+**AI used inside the product** (Groq `openai/gpt-oss-120b` and `openai/gpt-oss-20b`, with Gemini `gemini-3.1-flash-lite` as fallback):
+
+| Feature | What the model does | Guardrails |
+|---|---|---|
+| Ball commentary | One request per innings writes one line per delivery from that delivery's data | Every number, number word, ordinal and player name is checked against the delivery; otherwise a template line is used |
+| Chat moderation | Classifies messages the local filter allowed | Local filter runs first; fails closed on the local filter if the model is down |
+| Ask the match | Routes a question to fixed data queries when keywords do not, then phrases the returned facts | Answers are checked against the facts; out-of-scope and injection attempts are refused before any model call |
+| Innings summary | Writes a summary and 3 highlights from innings stats | Same grounding check, template fallback |
+
+Models and quotas are tracked per model; with no key set everything runs on the template fallbacks.
 
 ## How it works
 
