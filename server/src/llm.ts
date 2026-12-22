@@ -52,7 +52,7 @@ async function gemini(o: CompleteOptions, signal: AbortSignal) {
         temperature: o.temperature ?? 0,
         maxOutputTokens: o.maxTokens ?? 200,
         ...(o.json ? { responseMimeType: 'application/json' } : {}),
-        thinkingConfig: { thinkingBudget: 0 }
+        ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {})
       }
     })
   })

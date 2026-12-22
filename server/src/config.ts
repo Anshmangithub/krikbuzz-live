@@ -20,7 +20,7 @@ export const config = {
   adminPassword: need('ADMIN_PASSWORD', 'admin12345'),
   ballIntervalMs: Number(process.env.BALL_INTERVAL_MS ?? 2500),
   geminiKey: process.env.GEMINI_API_KEY ?? '',
-  geminiModel: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
+  geminiModel: process.env.GEMINI_MODEL ?? 'gemini-3.1-flash-lite',
   groqKey: process.env.GROQ_API_KEY ?? '',
   groqModel: process.env.GROQ_MODEL ?? 'openai/gpt-oss-120b',
   groqFastModel: process.env.GROQ_FAST_MODEL ?? 'openai/gpt-oss-20b',
