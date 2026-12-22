@@ -20,6 +20,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close()
+  await matches.flush('demo')
   await pool.end()
 })
 
@@ -36,6 +37,10 @@ describe('grounding checks', () => {
     expect(isGrounded('A century stand of 100.', facts)).toBe(false)
     expect(isGrounded('He hit six boundaries', facts)).toBe(false)
     expect(isGrounded('Two wickets down', facts)).toBe(true)
+    expect(isGrounded('The score reads seventeen', facts)).toBe(false)
+    expect(isGrounded('He claims his second wicket of the innings', JSON.stringify({ runs: 45 }))).toBe(false)
+    expect(isGrounded('A fifty partnership', facts)).toBe(false)
+    expect(isGrounded('A fifty partnership', JSON.stringify({ runs: 50 }))).toBe(true)
   })
 
   it('rejects unknown player names', () => {

@@ -58,6 +58,7 @@ export function Chat({ matchId, messages }: { matchId: string; messages: ChatMes
         }}
         className="scroll-thin h-[46vh] overflow-y-auto px-4 py-3 lg:h-[50vh]"
         role="log"
+        tabIndex={0}
         aria-live="polite"
         aria-label="Fan chat messages"
       >

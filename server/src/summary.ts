@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { config } from './config.js'
 import { pool } from './db.js'
 import { bus } from './events.js'
 import { complete, groundedNames, isGrounded, llmEnabled, parseJson } from './llm.js'
@@ -59,7 +60,7 @@ export async function summarize(matchId: string, innings: number) {
   if (llmEnabled()) {
     const payload = JSON.stringify(facts)
     const llm = parseJson<{ summary: string; highlights: string[] }>(
-      await complete({ system: SYSTEM, prompt: `FACTS:\n${payload}`, json: true, maxTokens: 300, timeoutMs: 8000, reserve: 50 })
+      await complete({ system: SYSTEM, prompt: `FACTS:\n${payload}`, json: true, maxTokens: 300, timeoutMs: 8000, reserve: 60, models: [config.groqModel, config.groqFastModel] })
     )
     const texts = llm ? [llm.summary, ...(llm.highlights ?? [])] : []
     if (

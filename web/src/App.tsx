@@ -31,16 +31,12 @@ function TabBar({ tab, setTab, desktop }: { tab: Tab; setTab: (t: Tab) => void; 
     if (e.key === 'ArrowRight') setTab(tabs[(i + 1) % tabs.length].id)
     if (e.key === 'ArrowLeft') setTab(tabs[(i - 1 + tabs.length) % tabs.length].id)
   }
-  return (
+  const bar = (
     <div
       role="tablist"
       aria-label="Match sections"
       onKeyDown={onKey}
-      className={
-        desktop
-          ? 'card mb-4 hidden gap-1 p-1.5 lg:flex'
-          : 'fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden'
-      }
+      className={desktop ? 'card mb-4 hidden gap-1 p-1.5 lg:flex' : 'flex'}
     >
       {tabs.map(t => (
         <button
@@ -60,6 +56,12 @@ function TabBar({ tab, setTab, desktop }: { tab: Tab; setTab: (t: Tab) => void; 
         </button>
       ))}
     </div>
+  )
+  if (desktop) return bar
+  return (
+    <nav aria-label="Mobile sections" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      {bar}
+    </nav>
   )
 }
 
@@ -110,6 +112,7 @@ export function App() {
           </div>
         )}
         <main className="grid gap-4 px-4 py-4 lg:grid-cols-[1.05fr_1fr] lg:px-6 lg:py-5">
+          <h1 className="sr-only">Krikbuzz Live match centre</h1>
           {state.error ? (
             <div className="lg:col-span-2">
               <ErrorState message={state.error} onRetry={refresh} />

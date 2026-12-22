@@ -33,7 +33,7 @@ export function Sidebar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void })
 
   return (
     <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-[#06111f] px-4 py-6 xl:flex">
-      <a href="/" className="flex items-center gap-2 px-2" aria-label="Krikbuzz Live home">
+      <a href="/" className="flex items-center gap-2 px-2">
         <span className="text-2xl font-black italic tracking-tight">
           Krik<span className="text-brand">buzz</span>
         </span>

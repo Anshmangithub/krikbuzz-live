@@ -1,0 +1,8 @@
+node_modules
+.pgdata
+.shots
+.git
+**/dist
+.env
+*.log
+.claude

@@ -1,14 +1,11 @@
 import { config } from './config.js'
-import { bus } from './events.js'
-import { complete, groundedNames, isGrounded, llmEnabled } from './llm.js'
+import { bus, type PlannedBall } from './events.js'
+import { complete, groundedNames, isGrounded, llmEnabled, parseJson } from './llm.js'
 import { formatOvers } from './scorecard.js'
 import { matches } from './match.js'
 import type { Ball } from './types.js'
 
-const MAX_INFLIGHT = 3
-const MAX_QUEUE = 20
-
-const SYSTEM = `You are a lively cricket commentator. Write exactly ONE line (max 22 words) about the single delivery described in the JSON. Use only facts present in the JSON: do not invent players, scores, numbers, records or statistics. A run out is never credited to the bowler. No hashtags or emojis. Output the line only.`
+const SYSTEM = `You are a lively cricket commentator. You receive a JSON array of deliveries from one innings. For EACH delivery write exactly ONE vivid, natural commentary line of 10 to 20 words (not just the score). Use only facts present in that delivery's JSON: do not invent players, scores, numbers, records or statistics, and vary the wording. A run out is never credited to the bowler. No hashtags or emojis. Reply with JSON only: {"lines":[{"i": number, "text": string}]} with one entry per delivery, using the same "i".`
 
 function facts(b: Ball) {
   return {
@@ -56,56 +53,76 @@ export function validCommentary(text: string, b: Ball): boolean {
   return isGrounded(text, data) && groundedNames(text, names)
 }
 
+function asBall(matchId: string, step: PlannedBall): Ball {
+  return { ...step.d, matchId, seq: 0, commentary: null, score: step.score, createdAt: '' }
+}
+
+export function parseBatch(raw: string | null, steps: PlannedBall[], matchId: string): Map<number, string> {
+  const out = new Map<number, string>()
+  const parsed = parseJson<{ lines: ({ i: number; text: string } | string)[] }>(raw)
+  if (!parsed || !Array.isArray(parsed.lines)) return out
+  parsed.lines.forEach((entry, idx) => {
+    const i = typeof entry === 'string' ? idx : entry?.i
+    const text = (typeof entry === 'string' ? entry : entry?.text)?.replace(/^["']|["']$/g, '').trim()
+    const step = steps[i as number]
+    if (step && text && validCommentary(text, asBall(matchId, step))) out.set(step.ordinal, text)
+  })
+  return out
+}
+
+const lines = new Map<string, string>()
+const shown = new Set<string>()
+const key = (matchId: string, innings: number, ordinal: number) => `${matchId}:${innings}:${ordinal}`
+
 function publish(b: Ball, text: string) {
   try {
     matches.setCommentary(b.matchId, b.seq, text)
   } catch {}
 }
 
-let inflight = 0
-const queue: Ball[] = []
-
-async function generate(b: Ball) {
-  const raw = await complete({
-    system: SYSTEM,
-    prompt: JSON.stringify(facts(b)),
-    maxTokens: 70,
-    temperature: 0.7,
-    timeoutMs: 4000,
-    model: config.groqFastModel,
-    reserve: 3
-  })
-  const text = raw?.replace(/^["']|["']$/g, '').trim() ?? ''
-  publish(b, validCommentary(text, b) ? text : templateCommentary(b))
-}
-
-function pump() {
-  while (inflight < MAX_INFLIGHT && queue.length) {
-    const b = queue.shift()!
-    inflight += 1
-    generate(b)
-      .catch(() => publish(b, templateCommentary(b)))
-      .finally(() => {
-        inflight -= 1
-        pump()
-      })
+function prune(innings: number) {
+  for (const k of [...lines.keys(), ...shown]) {
+    if (Number(k.split(':')[1]) < innings - 2) {
+      lines.delete(k)
+      shown.delete(k)
+    }
   }
 }
 
-const notable = (b: Ball) => b.wicket || b.runs >= 4 || b.extraType === 'noball'
-
-export function wantsAi(b: Ball) {
-  if (!llmEnabled() || config.llmCommentary === 'off') return false
-  return config.llmCommentary === 'all' || notable(b)
+async function planBatch(matchId: string, innings: number, steps: PlannedBall[]) {
+  prune(innings)
+  if (!config.llmCommentary || !llmEnabled()) return
+  const payload = steps.map((s, i) => ({ i, ...facts(asBall(matchId, s)) }))
+  const raw = await complete({
+    system: SYSTEM,
+    prompt: JSON.stringify(payload),
+    json: true,
+    maxTokens: 60 * steps.length + 200,
+    temperature: 0.7,
+    timeoutMs: 25000,
+    models: [config.groqFastModel, config.groqModel],
+    reserve: 30
+  })
+  const ready = parseBatch(raw, steps, matchId)
+  for (const [ordinal, text] of ready) {
+    const k = key(matchId, innings, ordinal)
+    lines.set(k, text)
+    if (shown.has(k)) {
+      const ball = matches.ballAt(matchId, innings, ordinal)
+      if (ball) publish(ball, text)
+    }
+  }
 }
 
 export function registerCommentary() {
+  bus.on('plan', e => {
+    planBatch(e.matchId, e.innings, e.steps).catch(err => console.error('commentary batch failed', err))
+  })
   bus.on('ball', b => {
-    if (!wantsAi(b) || queue.length >= MAX_QUEUE) {
-      setImmediate(() => publish(b, templateCommentary(b)))
-      return
-    }
-    queue.push(b)
-    pump()
+    const ordinal = matches.ordinalOf(b)
+    const k = key(b.matchId, b.innings, ordinal)
+    shown.add(k)
+    const text = lines.get(k) ?? templateCommentary(b)
+    setImmediate(() => publish(b, text))
   })
 }

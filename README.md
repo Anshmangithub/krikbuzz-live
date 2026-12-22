@@ -50,7 +50,7 @@ Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` are seeded on boot (defaults `admin@krik
 **Chat.** Sliding-window limiter (5 per 10 s per user, 429 with `Retry-After`), then moderation: a normalising local filter (leetspeak, repeated letters, spaced letters) plus an LLM check; if the LLM is down it fails closed on the local filter. Blocked messages are never stored and return 422.
 
 **How the AI is stopped from inventing stats.**
-- Commentary is generated from one ball's JSON only. The output is validated: every number must appear in that JSON, number words must match, and player names must be the batter, bowler or dismissed player. Anything else is replaced by a template line built from the same data. Generation is asynchronous behind a small queue with a circuit breaker, so the ball is already on every screen before commentary arrives as a separate `commentary` message.
+- Commentary is generated from ball data only. The simulator plans each innings up front, so one LLM request writes a line for every delivery of the innings (about 35 lines for one request, which is what makes AI commentary for every ball affordable on a free quota). Each line is validated against its own delivery: every number and number word (including ordinals like "second") must appear in that delivery's data, and player names must be the batter, bowler or dismissed player. A line that fails, or any ball when the quota is gone or the LLM is down, gets a template line built from the same data. The ball is on every screen first; commentary arrives as a separate `commentary` message keyed by `seq`, so it can never block the feed.
 - "Ask the match" never lets the model recall numbers. A router picks from a fixed catalogue of queries (top scorer, score, bowlers, player stats, wickets, boundaries, extras, chase, prediction leaders), the server runs them against stored data, and the model may only phrase the returned facts. A grounding check rejects any answer containing a number or name not in those facts and falls back to a template. Questions outside the catalogue (the future, other matches, history, prompt injection) get an explicit refusal.
 - Innings summaries use the same facts-only plus validation approach.
 
@@ -58,15 +58,20 @@ Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` are seeded on boot (defaults `admin@krik
 1. One Node process holding all sockets: memory per socket and the per-ball send loop, then the event loop. Mitigation already built: serialize once, no per-socket work beyond `send`, buffered-amount guard, `REDIS_URL` runs N instances that share events over Redis pub/sub, with one leader (Postgres advisory lock) running the simulator, scoring and AI.
 2. The 3-second thundering herd of HTTP reads and reconnect storms: snapshots are tiny, clients back off with jitter, and `since` replay is served from memory.
 3. Postgres: chat writes and leaderboard queries. Next steps are batching chat inserts, caching the leaderboard for a second, and moving the chat rate limiter to Redis (it is per instance today).
-4. LLM quota: free Groq keys allow about 100 requests per model per day. Limits are tracked per model from the response headers, moderation, summaries and Ask keep a protected reserve, and commentary calls the model for notable balls only (`LLM_COMMENTARY=notable|all|off`). Every other ball, and every call once the quota is gone, gets a template line built from the same ball data.
+4. LLM quota: free Groq keys allow about 100 requests per model per day. Commentary costs one request per innings (not per ball), limits are tracked per model from the response headers with automatic fallback to the second model (and Gemini if configured), and moderation, Ask and summaries keep protected reserves. Set `LLM_COMMENTARY=off` to use templates only.
 
 ## Tests
 
 ```bash
-npm test   # needs the database from `npm run db`
+npm test             # unit and contract tests (server and web), needs `npm run db`
+npm run e2e          # real browser (Edge) end to end run: UI flows, axe accessibility audit, offline
+npm run cluster-test # two server processes + Redis (needs Redis on localhost:6379)
+npm run loadtest -- ws://localhost:3000 50 30   # 50 WebSocket clients with a drop and replay
 ```
 
-Unit tests: scoring engine and scorecard maths, prediction rules, rate limiter, moderation filter, grounding validators. Contract tests: auth and roles, matches and replay, predictions (locking, duplicates, races, scoring), chat (422, 429), Ask (answers and refusals), WebSocket hub (ordering, replay during live traffic, 50 clients under 1 s).
+- **Unit and contract (79 tests):** scoring engine and scorecard maths, innings planning, prediction rules, rate limiter, moderation filter, grounding validators, auth and roles, matches and replay, predictions (locking, duplicates, races, scoring), chat (422, 429, Unicode), Ask (answers and refusals), wicket push (mocked push service), WebSocket hub (ordering, replay during live traffic, 50 clients under 1 s), frontend formatting helpers.
+- **Browser end to end (29 checks):** drives the production build in a real browser. It signs up through the UI, predicts, chats (blocked and rate limited), uses Ask and voice Ask (stubbed speech engine), enables wicket alerts (stubbed push service), runs axe-core (WCAG 2 A/AA and best practices) on every tab at mobile and desktop sizes with zero violations, drops the network and checks that the feed refills with every missed ball in order, and reloads offline to confirm the service worker serves the cached scorecard.
+- **Cluster (14 checks):** two Node processes share Postgres and Redis. One is elected leader, 40 clients split across both see the same gapless stream, chat posted on one instance reaches clients on the other, `/simulate` sent to the follower is forwarded to the leader, and killing the leader hands over in about a second with no gaps or duplicates and working replay. `docker compose up --build` runs the same topology in containers.
 
 ## Manual check list
 

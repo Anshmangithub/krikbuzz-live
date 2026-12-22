@@ -8,6 +8,7 @@ export interface CompleteOptions {
   temperature?: number
   timeoutMs?: number
   model?: string
+  models?: string[]
   reserve?: number
 }
 
@@ -94,7 +95,11 @@ async function groq(o: CompleteOptions, signal: AbortSignal) {
 
 export async function complete(o: CompleteOptions): Promise<string | null> {
   const runs: { id: string; fn: (o: CompleteOptions, s: AbortSignal) => Promise<string> }[] = []
-  if (config.groqKey) runs.push({ id: o.model ?? config.groqModel, fn: groq })
+  if (config.groqKey) {
+    const models = [...(o.models ?? [o.model ?? config.groqModel])]
+    models.sort((a, b) => (state(b).remaining ?? 1000) - (state(a).remaining ?? 1000))
+    for (const m of models) runs.push({ id: m, fn: (opts, sig) => groq({ ...opts, model: m }, sig) })
+  }
   if (config.geminiKey) runs.push({ id: `gemini:${config.geminiModel}`, fn: gemini })
 
   for (const run of runs) {
@@ -129,9 +134,17 @@ export function parseJson<T>(text: string | null): T | null {
   }
 }
 
-const WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10
+const ONES = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'
+]
+const TENS: Record<string, number> = { thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 }
+const ORDINALS: Record<string, number> = {
+  second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10
 }
+const WORDS: Record<string, number> = { ...TENS, century: 100, 'half-century': 50 }
+ONES.forEach((w, i) => (WORDS[w] = i))
+const WORD_RE = new RegExp(`\\b(?:${[...Object.keys(WORDS), ...Object.keys(ORDINALS)].join('|')})\\b`, 'g')
 
 export function numbersIn(text: string): string[] {
   return text.match(/\d+(?:\.\d+)?/g) ?? []
@@ -139,12 +152,12 @@ export function numbersIn(text: string): string[] {
 
 export function isGrounded(answer: string, facts: string, extra = ''): boolean {
   const allowed = new Set([...numbersIn(facts), ...numbersIn(extra)])
-  const factWords = facts.toLowerCase()
+  const factWords = (facts + ' ' + extra).toLowerCase()
   for (const n of numbersIn(answer)) {
     if (!allowed.has(n) && !allowed.has(String(Number(n)))) return false
   }
-  for (const w of answer.toLowerCase().match(/\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/g) ?? []) {
-    const value = String(WORDS[w])
+  for (const w of answer.toLowerCase().match(WORD_RE) ?? []) {
+    const value = String(WORDS[w] ?? ORDINALS[w])
     const inFacts = allowed.has(value) || new RegExp(`\\b${w}\\b`).test(factWords)
     if (!inFacts) return false
   }

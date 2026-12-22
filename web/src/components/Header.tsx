@@ -61,7 +61,7 @@ export function Header({ conn, onSearch }: { conn: Conn; onSearch: (q: string) =
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
       <div className="flex items-center gap-3 px-4 py-3 lg:px-6">
-        <a href="/" className="flex items-center gap-2 xl:hidden" aria-label="Krikbuzz Live home">
+        <a href="/" className="flex items-center gap-2 xl:hidden">
           <span className="text-xl font-black italic tracking-tight">
             Krik<span className="text-brand">buzz</span>
           </span>

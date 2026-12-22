@@ -1,5 +1,5 @@
 import { pool } from './db.js'
-import { bus } from './events.js'
+import { bus, type PlannedBall } from './events.js'
 import { advance, deliver, restore, startInnings, type InningsState, type Rng } from './engine.js'
 import { buildInnings, type InningsCard } from './scorecard.js'
 import { KINGS, STRIKERS } from './teams.js'
@@ -16,7 +16,12 @@ interface Live {
   byInnings: Map<number, Ball[]>
   seq: number
   state: InningsState | null
+  plan: Step[]
   chain: Promise<void>
+}
+
+interface Step extends PlannedBall {
+  next: InningsState
 }
 
 function rowToBall(r: any): Ball {
@@ -72,6 +77,7 @@ class MatchService {
         byInnings: new Map(),
         seq: max.rows[0].seq,
         state: null,
+        plan: [],
         chain: Promise.resolve()
       }
       for (const row of tail.rows) this.index(live, rowToBall(row))
@@ -117,33 +123,60 @@ class MatchService {
     return this.need(id).info
   }
 
+  private makePlan(live: Live, state: InningsState, rng: Rng): Step[] {
+    const batting = live.batting[state.innings % 2 === 1 ? 0 : 1]
+    const bowling = live.batting[state.innings % 2 === 1 ? 1 : 0]
+    const base = live.byInnings.get(state.innings)?.length ?? 0
+    const steps: Step[] = []
+    let s = state
+    while (!s.done && steps.length < 150) {
+      const d = deliver(s, batting, bowling, rng)
+      const next = advance(s, d, live.info.overs)
+      const score = { runs: next.runs, wickets: next.wickets, legalBalls: next.legalBalls, target: next.target }
+      steps.push({ ordinal: base + steps.length, d, score, next })
+      s = next
+    }
+    return steps
+  }
+
   bowl(id: string, rng: Rng = Math.random): Ball {
     const live = this.need(id)
     let state = live.state
     if (!state || state.done) {
       const innings = (state?.innings ?? 0) + 1
       state = startInnings(innings, innings % 2 === 0 ? state!.runs + 1 : null)
+      live.plan = []
     }
-    const batting = live.batting[state.innings % 2 === 1 ? 0 : 1]
-    const bowling = live.batting[state.innings % 2 === 1 ? 1 : 0]
-    const d = deliver(state, batting, bowling, rng)
+    if (!live.plan.length) {
+      live.plan = this.makePlan(live, state, rng)
+      bus.emit('plan', {
+        matchId: id,
+        innings: state.innings,
+        steps: live.plan.map(({ ordinal, d, score }) => ({ ordinal, d, score }))
+      })
+    }
+    const step = live.plan.shift()!
+    const d = step.d
     const last = live.balls.at(-1)
     if (!last || last.innings !== d.innings || last.over !== d.over) {
       bus.emit('overStart', { matchId: id, innings: d.innings, over: d.over })
     }
-    const next = advance(state, d, live.info.overs)
-    const ball = this.append(live, d, {
-      runs: next.runs,
-      wickets: next.wickets,
-      legalBalls: next.legalBalls,
-      target: next.target
-    })
-    live.state = next
-    if (next.over !== state.over || next.done) {
+    const ball = this.append(live, d, step.score)
+    live.state = step.next
+    if (step.next.over !== state.over || step.next.done) {
       bus.emit('overEnd', { matchId: id, innings: d.innings, over: d.over })
     }
-    if (next.done) bus.emit('inningsEnd', { matchId: id, innings: d.innings })
+    if (step.next.done) bus.emit('inningsEnd', { matchId: id, innings: d.innings })
     return ball
+  }
+
+  ordinalOf(ball: Ball) {
+    const list = this.live.get(ball.matchId)?.byInnings.get(ball.innings)
+    return list ? list.findLastIndex(b => b.seq === ball.seq) : -1
+  }
+
+  ballAt(id: string, innings: number, ordinal: number) {
+    return this.live.get(id)?.byInnings.get(innings)?.[ordinal]
   }
 
   private append(live: Live, d: Delivery, score: Score): Ball {

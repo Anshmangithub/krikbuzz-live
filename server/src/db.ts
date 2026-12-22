@@ -87,5 +87,12 @@ create table if not exists kv (
 `
 
 export async function migrate() {
-  await pool.query(schema)
+  const client = await pool.connect()
+  try {
+    await client.query('select pg_advisory_lock(7300)')
+    await client.query(schema)
+  } finally {
+    await client.query('select pg_advisory_unlock(7300)').catch(() => {})
+    client.release()
+  }
 }

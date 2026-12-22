@@ -60,7 +60,7 @@ export function Scorecard({
             {current.complete && <> <span className="mx-1.5">|</span> {current.runs} runs (completed)</>}
           </p>
         </div>
-        <div className="overflow-x-auto px-2 py-3">
+        <div className="overflow-x-auto px-2 py-3" tabIndex={0} role="region" aria-label="Batting scorecard">
           <table className="num w-full min-w-[420px] text-sm">
             <caption className="sr-only">Batting for {current.battingTeam}</caption>
             <thead className="text-xs uppercase text-muted">
@@ -95,7 +95,7 @@ export function Scorecard({
             </tbody>
           </table>
         </div>
-        <div className="overflow-x-auto border-t border-line px-2 py-3">
+        <div className="overflow-x-auto border-t border-line px-2 py-3" tabIndex={0} role="region" aria-label="Bowling figures">
           <table className="num w-full min-w-[420px] text-sm">
             <caption className="sr-only">Bowling figures</caption>
             <thead className="text-xs uppercase text-muted">

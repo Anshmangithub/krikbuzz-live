@@ -28,6 +28,7 @@ beforeAll(async () => {
 afterAll(async () => {
   hub.close()
   await app.close()
+  await matches.flush('demo')
   await pool.end()
 })
 

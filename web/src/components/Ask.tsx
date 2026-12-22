@@ -107,7 +107,7 @@ export function Ask({ matchId, seed }: { matchId: string; seed: { text: string; 
           ))}
         </div>
       </form>
-      <div className="scroll-thin max-h-[48vh] space-y-3 overflow-y-auto border-t border-line p-3" aria-live="polite">
+      <div className="scroll-thin max-h-[48vh] space-y-3 overflow-y-auto border-t border-line p-3" aria-live="polite" tabIndex={0} role="region" aria-label="Answers">
         {entries.length === 0 ? (
           <Empty icon="🎙️" title="Ask anything about this match" hint="Scores, top scorer, wickets, boundaries, the chase. Answers never go beyond the recorded data." />
         ) : (

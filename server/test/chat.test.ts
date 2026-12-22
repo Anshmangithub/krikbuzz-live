@@ -84,6 +84,14 @@ describe('chat contract', () => {
     expect(history.at(-1).text).toBe('Great over!')
   })
 
+  it('stores and returns emoji and Indian scripts intact', async () => {
+    const text = 'शानदार छक्का! 🏏🔥 ‑ what a shot'
+    const res = await say(tokens[2], text)
+    expect(res.statusCode).toBe(201)
+    const history = (await app.inject({ url: '/api/matches/demo/chat' })).json().messages
+    expect(history.at(-1).text).toBe(text)
+  })
+
   it('blocks abusive messages with 422 and does not store them', async () => {
     const res = await say(tokens[1], 'you are a stupid idiot')
     expect(res.statusCode).toBe(422)

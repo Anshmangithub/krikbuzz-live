@@ -1,13 +1,23 @@
 {
   "name": "krikbuzz-live",
   "private": true,
-  "workspaces": ["server", "web"],
+  "workspaces": [
+    "server",
+    "web"
+  ],
   "scripts": {
     "db": "npm run db -w server",
     "dev": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web && npm run build -w server",
     "start": "npm run start -w server",
-    "test": "npm test -w server"
+    "test": "npm test -w server && npm test -w web",
+    "e2e": "node scripts/e2e.mjs",
+    "cluster-test": "node scripts/cluster-test.mjs",
+    "loadtest": "node scripts/loadtest.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "puppeteer-core": "^26.3.0"
   }
 }

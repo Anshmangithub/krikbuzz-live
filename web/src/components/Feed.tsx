@@ -53,14 +53,14 @@ export function Feed({ balls, match, loading }: { balls: Ball[]; match: MatchInf
         ) : items.length === 0 ? (
           <Empty icon="🏏" title="Play hasn't started" hint="The first ball will appear here the moment it's bowled." />
         ) : (
-          <ol className="scroll-thin relative max-h-[62vh] overflow-y-auto px-4 py-2 lg:max-h-[52vh]" role="feed" aria-label="Ball by ball commentary" aria-busy={loading}>
+          <ol tabIndex={0} className="scroll-thin relative max-h-[62vh] overflow-y-auto px-4 py-2 lg:max-h-[52vh]" aria-label="Ball by ball commentary" aria-busy={loading}>
             <span className="absolute bottom-4 left-[2.15rem] top-4 w-px bg-line" aria-hidden="true" />
             {items.map(b => {
               const c = chip(b)
               const team = match ? shortName(b.innings % 2 === 1 ? match.teamA : match.teamB) : ''
               const fresh = Date.now() - new Date(b.createdAt).getTime() < 6000
               return (
-                <li key={b.seq} className={`slide relative flex items-start gap-3 rounded-xl py-3 pr-2 ${b.wicket ? 'bg-wicket/5' : ''}`}>
+                <li key={b.seq} data-seq={b.seq} className={`slide relative flex items-start gap-3 rounded-xl py-3 pr-2 ${b.wicket ? 'bg-wicket/5' : ''}`}>
                   <span className={`relative z-10 ml-[0.9rem] mt-2.5 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-panel ${b.wicket ? 'bg-wicket' : 'bg-four'}`} aria-hidden="true" />
                   <span className="num mt-1.5 w-12 shrink-0 text-sm text-muted">{b.over}.{b.ball} ov</span>
                   <span className={`num flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full px-2 text-sm font-extrabold ${c.tone}`}>{c.label}</span>

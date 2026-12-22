@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import type { Ball } from './types.js'
+import type { Ball, Delivery, Score } from './types.js'
 
 export interface ChatMessage {
   id: number
@@ -18,6 +18,12 @@ export interface LeaderRow {
   correct: number
 }
 
+export interface PlannedBall {
+  ordinal: number
+  d: Delivery
+  score: Score
+}
+
 export interface BusEvents {
   ball: [Ball]
   commentary: [{ matchId: string; seq: number; text: string }]
@@ -27,6 +33,7 @@ export interface BusEvents {
   chat: [{ matchId: string; message: ChatMessage }]
   leaderboard: [{ matchId: string; leaderboard: LeaderRow[] }]
   summary: [{ matchId: string; innings: number; summary: string; highlights: string[] }]
+  plan: [{ matchId: string; innings: number; steps: PlannedBall[] }]
 }
 
 export type EventName = keyof BusEvents

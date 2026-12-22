@@ -7,19 +7,21 @@ import { bus } from './events.js'
 let publicKey = ''
 
 export async function initPush() {
-  const { rows } = await pool.query("select key, value from kv where key in ('vapid_public', 'vapid_private')")
-  const saved = Object.fromEntries(rows.map(r => [r.key, r.value]))
-  let pub = process.env.VAPID_PUBLIC_KEY ?? saved.vapid_public
-  let priv = process.env.VAPID_PRIVATE_KEY ?? saved.vapid_private
-  if (!pub || !priv) {
+  const read = async () => {
+    const { rows } = await pool.query("select key, value from kv where key in ('vapid_public', 'vapid_private')")
+    return Object.fromEntries(rows.map(r => [r.key, r.value]))
+  }
+  let saved = await read()
+  if ((!saved.vapid_public || !saved.vapid_private) && !(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY)) {
     const keys = webpush.generateVAPIDKeys()
-    pub = keys.publicKey
-    priv = keys.privateKey
     await pool.query(
       `insert into kv (key, value) values ('vapid_public', $1), ('vapid_private', $2) on conflict (key) do nothing`,
-      [pub, priv]
+      [keys.publicKey, keys.privateKey]
     )
+    saved = await read()
   }
+  const pub = process.env.VAPID_PUBLIC_KEY ?? saved.vapid_public
+  const priv = process.env.VAPID_PRIVATE_KEY ?? saved.vapid_private
   webpush.setVapidDetails('mailto:admin@krikbuzz.live', pub, priv)
   publicKey = pub
 }

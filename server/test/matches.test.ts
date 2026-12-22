@@ -32,6 +32,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close()
+  await matches.flush('demo')
   await pool.end()
 })
 

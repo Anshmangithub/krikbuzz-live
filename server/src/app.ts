@@ -7,6 +7,7 @@ import { ZodError } from 'zod'
 import { askRoutes } from './ask.js'
 import { authRoutes } from './auth.js'
 import { chatRoutes } from './chat.js'
+import { cluster } from './cluster.js'
 import { matchRoutes } from './matchRoutes.js'
 import { predictionRoutes } from './predictions.js'
 import { pushRoutes } from './push.js'
@@ -34,6 +35,7 @@ export async function buildApp() {
   })
 
   app.get('/api/health', async () => ({ status: 'ok' }))
+  app.get('/api/cluster', async () => ({ leader: cluster.isLeader(), clustered: cluster.clustered() }))
   await app.register(authRoutes)
   await app.register(matchRoutes)
   await app.register(predictionRoutes)

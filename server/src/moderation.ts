@@ -1,3 +1,4 @@
+import { config } from './config.js'
 import { complete, llmEnabled, parseJson } from './llm.js'
 
 const BLOCKED = [
@@ -45,7 +46,8 @@ export async function moderate(text: string): Promise<{ allowed: boolean; reason
       json: true,
       maxTokens: 60,
       timeoutMs: 3500,
-      reserve: 25
+      reserve: 15,
+      models: [config.groqModel, config.groqFastModel]
     })
   )
   if (out && out.allowed === false) return { allowed: false, reason: out.reason ?? 'violates chat rules' }

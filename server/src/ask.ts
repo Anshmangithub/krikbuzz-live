@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { userFromToken } from './auth.js'
+import { config } from './config.js'
 import { complete, groundedNames, isGrounded, llmEnabled, parseJson } from './llm.js'
 import { matches } from './match.js'
 import { leaderboard } from './predictions.js'
@@ -291,7 +292,7 @@ async function route(question: string): Promise<Call[]> {
   const byRules = routeByRules(question)
   if (byRules.length || !llmEnabled()) return byRules
   const out = parseJson<{ queries: Call[] }>(
-    await complete({ system: ROUTER_SYSTEM, prompt: `QUESTION:\n"""${question}"""`, json: true, maxTokens: 150, timeoutMs: 5000 })
+    await complete({ system: ROUTER_SYSTEM, prompt: `QUESTION:\n"""${question}"""`, json: true, maxTokens: 150, timeoutMs: 5000, models: [config.groqModel, config.groqFastModel] })
   )
   if (out && Array.isArray(out.queries)) {
     return out.queries.filter(c => c && typeof c.name === 'string' && c.name in QUERIES).slice(0, 3)
@@ -318,7 +319,8 @@ export async function ask(matchId: string, question: string): Promise<{ answer: 
       system: ANSWER_SYSTEM,
       prompt: `QUESTION:\n"""${question}"""\nFACTS:\n${payload}`,
       maxTokens: 160,
-      timeoutMs: 6000
+      timeoutMs: 6000,
+      models: [config.groqModel, config.groqFastModel]
     })
     const declined = /\b(don't|do not|no) (have|data)/i.test(text ?? '')
     if (text && !declined && isGrounded(text, payload, question) && groundedNames(text, PLAYERS)) {
