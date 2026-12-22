@@ -47,7 +47,7 @@ export function templateSummary(f: Facts) {
   const highlights = [
     f.topBatter ? `${f.topBatter.name} top-scored with ${f.topBatter.runs} off ${f.topBatter.balls} balls.` : 'No batter reached a notable score.',
     f.bestBowler ? `${f.bestBowler.name} returned ${f.bestBowler.wickets}/${f.bestBowler.runs} in ${f.bestBowler.overs} overs.` : 'No bowling highlights.',
-    `${f.fours} fours and ${f.sixes} sixes were hit, with ${f.extras} extras conceded.`
+    `${f.fours} fours and ${f.sixes} sixes were hit, with ${f.extras} extra${f.extras === 1 ? '' : 's'} conceded.`
   ]
   return { summary, highlights }
 }
@@ -59,7 +59,7 @@ export async function summarize(matchId: string, innings: number) {
   if (llmEnabled()) {
     const payload = JSON.stringify(facts)
     const llm = parseJson<{ summary: string; highlights: string[] }>(
-      await complete({ system: SYSTEM, prompt: `FACTS:\n${payload}`, json: true, maxTokens: 300, timeoutMs: 6000 })
+      await complete({ system: SYSTEM, prompt: `FACTS:\n${payload}`, json: true, maxTokens: 300, timeoutMs: 8000, reserve: 50 })
     )
     const texts = llm ? [llm.summary, ...(llm.highlights ?? [])] : []
     if (

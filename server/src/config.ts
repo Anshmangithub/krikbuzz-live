@@ -22,6 +22,8 @@ export const config = {
   geminiKey: process.env.GEMINI_API_KEY ?? '',
   geminiModel: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
   groqKey: process.env.GROQ_API_KEY ?? '',
-  groqModel: process.env.GROQ_MODEL ?? 'llama-3.3-70b-versatile',
+  groqModel: process.env.GROQ_MODEL ?? 'openai/gpt-oss-120b',
+  groqFastModel: process.env.GROQ_FAST_MODEL ?? 'openai/gpt-oss-20b',
+  llmCommentary: (process.env.LLM_COMMENTARY ?? 'notable') as 'all' | 'notable' | 'off',
   redisUrl: process.env.REDIS_URL ?? ''
 }

@@ -1,3 +1,4 @@
+import { config } from './config.js'
 import { bus } from './events.js'
 import { complete, groundedNames, isGrounded, llmEnabled } from './llm.js'
 import { formatOvers } from './scorecard.js'
@@ -7,7 +8,7 @@ import type { Ball } from './types.js'
 const MAX_INFLIGHT = 3
 const MAX_QUEUE = 20
 
-const SYSTEM = `You are a lively cricket commentator. Write exactly ONE line (max 22 words) about the single delivery described in the JSON. Use only facts present in the JSON: do not invent players, scores, numbers, records or statistics. No hashtags or emojis. Output the line only.`
+const SYSTEM = `You are a lively cricket commentator. Write exactly ONE line (max 22 words) about the single delivery described in the JSON. Use only facts present in the JSON: do not invent players, scores, numbers, records or statistics. A run out is never credited to the bowler. No hashtags or emojis. Output the line only.`
 
 function facts(b: Ball) {
   return {
@@ -28,6 +29,9 @@ function facts(b: Ball) {
 
 export function templateCommentary(b: Ball): string {
   const at = `${b.over}.${b.ball}`
+  if (b.wicket && b.wicketKind === 'run out') {
+    return `RUN OUT! ${b.outPlayer} is short of the crease. ${b.score.runs}/${b.score.wickets}.`
+  }
   if (b.wicket) {
     return `OUT! ${b.bowler} strikes and ${b.outPlayer} is gone, ${b.wicketKind}. ${b.score.runs}/${b.score.wickets}.`
   }
@@ -67,7 +71,9 @@ async function generate(b: Ball) {
     prompt: JSON.stringify(facts(b)),
     maxTokens: 70,
     temperature: 0.7,
-    timeoutMs: 4000
+    timeoutMs: 4000,
+    model: config.groqFastModel,
+    reserve: 3
   })
   const text = raw?.replace(/^["']|["']$/g, '').trim() ?? ''
   publish(b, validCommentary(text, b) ? text : templateCommentary(b))
@@ -86,9 +92,16 @@ function pump() {
   }
 }
 
+const notable = (b: Ball) => b.wicket || b.runs >= 4 || b.extraType === 'noball'
+
+export function wantsAi(b: Ball) {
+  if (!llmEnabled() || config.llmCommentary === 'off') return false
+  return config.llmCommentary === 'all' || notable(b)
+}
+
 export function registerCommentary() {
   bus.on('ball', b => {
-    if (!llmEnabled() || queue.length >= MAX_QUEUE) {
+    if (!wantsAi(b) || queue.length >= MAX_QUEUE) {
       setImmediate(() => publish(b, templateCommentary(b)))
       return
     }

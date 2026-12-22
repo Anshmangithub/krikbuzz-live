@@ -16,7 +16,7 @@ npm run dev:web   # UI on http://localhost:5173
 
 Production: `npm run build && npm start` serves the API, the WebSocket hub and the built UI from one port. `docker compose up --build` runs two app instances with Postgres and Redis (ports 3001 and 3002).
 
-Set `GROQ_API_KEY` or `GEMINI_API_KEY` to enable the LLM. Without a key everything still works: commentary, moderation and Ask fall back to deterministic data-driven logic.
+Set `GROQ_API_KEY` or `GEMINI_API_KEY` to enable the LLM (Groq uses `openai/gpt-oss-120b` for Ask, moderation and summaries, and `openai/gpt-oss-20b` for commentary; both are overridable). Without a key everything still works: commentary, moderation and Ask fall back to deterministic data-driven logic.
 
 Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` are seeded on boot (defaults `admin@krikbuzz.live` / `admin12345` in development; required in production).
 
@@ -58,7 +58,7 @@ Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` are seeded on boot (defaults `admin@krik
 1. One Node process holding all sockets: memory per socket and the per-ball send loop, then the event loop. Mitigation already built: serialize once, no per-socket work beyond `send`, buffered-amount guard, `REDIS_URL` runs N instances that share events over Redis pub/sub, with one leader (Postgres advisory lock) running the simulator, scoring and AI.
 2. The 3-second thundering herd of HTTP reads and reconnect storms: snapshots are tiny, clients back off with jitter, and `since` replay is served from memory.
 3. Postgres: chat writes and leaderboard queries. Next steps are batching chat inserts, caching the leaderboard for a second, and moving the chat rate limiter to Redis (it is per instance today).
-4. LLM quota: commentary is one call per ball, so the breaker serves templates when rate limited.
+4. LLM quota: free Groq keys allow about 100 requests per model per day. Limits are tracked per model from the response headers, moderation, summaries and Ask keep a protected reserve, and commentary calls the model for notable balls only (`LLM_COMMENTARY=notable|all|off`). Every other ball, and every call once the quota is gone, gets a template line built from the same ball data.
 
 ## Tests
 

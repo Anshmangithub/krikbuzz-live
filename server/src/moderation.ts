@@ -44,7 +44,8 @@ export async function moderate(text: string): Promise<{ allowed: boolean; reason
       prompt: `MESSAGE:\n"""${text}"""`,
       json: true,
       maxTokens: 60,
-      timeoutMs: 2500
+      timeoutMs: 3500,
+      reserve: 25
     })
   )
   if (out && out.allowed === false) return { allowed: false, reason: out.reason ?? 'violates chat rules' }
