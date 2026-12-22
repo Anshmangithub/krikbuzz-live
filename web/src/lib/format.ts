@@ -6,14 +6,14 @@ export const runRate = (runs: number, legalBalls: number) =>
   legalBalls ? ((runs * 6) / legalBalls).toFixed(2) : '0.00'
 
 export function chip(b: Ball): { label: string; tone: string } {
-  if (b.wicket) return { label: 'W', tone: 'bg-wicket text-white' }
+  if (b.wicket) return { label: 'W', tone: 'bg-wicket text-[#12060a]' }
   const total = b.runs + b.extras
   if (b.extraType === 'wide') return { label: total > 1 ? `${total}Wd` : 'Wd', tone: 'bg-gold/20 text-gold' }
   if (b.extraType === 'noball') return { label: b.runs ? `${total}Nb` : 'Nb', tone: 'bg-gold/20 text-gold' }
   if (b.extraType === 'bye') return { label: `${b.extras}B`, tone: 'bg-four/25 text-[#a9cbff]' }
   if (b.extraType === 'legbye') return { label: `${b.extras}Lb`, tone: 'bg-four/25 text-[#a9cbff]' }
   if (b.runs === 6) return { label: '6', tone: 'bg-brand text-[#02130d]' }
-  if (b.runs === 4) return { label: '4', tone: 'bg-four text-white' }
+  if (b.runs === 4) return { label: '4', tone: 'bg-four text-[#04101f]' }
   if (b.runs === 0) return { label: '•', tone: 'bg-line text-muted' }
   return { label: String(b.runs), tone: 'bg-[#243b55] text-ink' }
 }

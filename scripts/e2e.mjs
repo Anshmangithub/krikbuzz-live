@@ -90,6 +90,7 @@ async function clickTab(page, name) {
 }
 
 async function axeRun(page, label) {
+  await sleep(500)
   await page.evaluate(src => { if (!window.axe) (0, eval)(src) }, axeSource)
   const result = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] }))
   const bad = result.violations.filter(v => ['serious', 'critical', 'moderate'].includes(v.impact))
