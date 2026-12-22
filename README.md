@@ -1,127 +1,505 @@
-# Krikbuzz Live
+# 🏏 Krikbuzz Live
 
-A real-time cricket match centre: live scoreboard, ball-by-ball feed with AI commentary, over predictions with a live leaderboard, fan chat with AI moderation, and "Ask the match". A simulator keeps the `demo` match live forever (a ball every 2.5 seconds).
+**A real-time cricket match centre with live scores, AI commentary, predictions, fan chat, and interactive match insights.**
 
-**Live demo:** _add your deployed URL here_ &nbsp;|&nbsp; **Design:** see [ARCHITECTURE.md](ARCHITECTURE.md)
+Krikbuzz Live brings everything about a cricket match into one place. Follow every ball in real time, read AI-generated commentary, predict over scores, compete on leaderboards, chat with other fans, and ask questions about the ongoing match.
 
-TypeScript end to end: Fastify and `ws` on Node 22, Postgres, React + Vite + Tailwind PWA.
+The project includes a built-in match simulator that keeps the `demo` match running continuously, generating a new ball approximately every 3 seconds.
 
-## Run it
+## ✨ Features
+
+- **Live Scoreboard:** Follow live scores, wickets, overs, and match progress.
+- **Ball-by-Ball Updates:** Get every delivery instantly through WebSockets.
+- **AI Commentary:** Generate context-aware commentary using Groq or Gemini.
+- **Over Predictions:** Predict the total runs in an over and earn points.
+- **Live Leaderboard:** Compete with other fans based on prediction accuracy.
+- **Fan Chat:** Chat with other users with built-in spam and abuse protection.
+- **Ask the Match:** Ask questions about scores, players, wickets, boundaries, and match statistics.
+- **AI Match Summaries:** Get summaries of innings with important highlights.
+- **Wicket Notifications:** Receive browser push notifications when a wicket falls.
+- **Offline Support:** Access the last cached scorecard even without an internet connection.
+- **Admin Controls:** Manage match simulation through protected admin endpoints.
+- **Responsive PWA:** Works across desktop and mobile devices.
+
+## 🛠️ Tech Stack
+
+| Area | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| Styling | Tailwind CSS |
+| Backend | Node.js 22, Fastify |
+| Real-time Communication | WebSockets (`ws`) |
+| Database | PostgreSQL |
+| Distributed System | Redis, PostgreSQL advisory locks |
+| AI Integration | Groq, Gemini |
+| Authentication | JWT |
+| Testing | Unit Tests, Contract Tests, Playwright, axe-core |
+| Deployment | Docker, Docker Compose |
+| PWA | Service Workers, Web Push |
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+Make sure you have the following installed:
+
+- Node.js 22 or later
+- npm
+- Docker (optional, for running the clustered setup)
+
+### 1. Clone the repository
+
+```bash
+git clone <your-repository-url>
+cd krikbuzz-live
+```
+
+### 2. Install dependencies
 
 ```bash
 npm install
-npm run db        # embedded Postgres on :54329 (skip if you have your own, set DATABASE_URL)
-cp .env.example .env
-npm run dev       # API + WebSocket + simulator on :3000
-npm run dev:web   # UI on http://localhost:5173
 ```
 
-Production: `npm run build && npm start` serves the API, the WebSocket hub and the built UI from one port. `docker compose up --build` runs two app instances with Postgres and Redis (ports 3001 and 3002).
-
-Set `GROQ_API_KEY` or `GEMINI_API_KEY` to enable the LLM (Groq uses `openai/gpt-oss-120b` for Ask, moderation and summaries, and `openai/gpt-oss-20b` for commentary; both are overridable). Without a key everything still works: commentary, moderation and Ask fall back to deterministic data-driven logic.
-
-Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` are seeded on boot (defaults `admin@krikbuzz.live` / `admin12345` in development; required in production).
-
-## API contract
-
-| Endpoint | Notes |
-|---|---|
-| `GET /api/health` | `{ "status": "ok" }` |
-| `POST /api/auth/signup`, `POST /api/auth/login` | `{ token, user }`, bearer JWT. Signup always creates a `fan`. |
-| `GET /api/matches`, `GET /api/matches/:id` | match list; snapshot with scorecard, position and the open prediction over |
-| `GET /api/matches/:id/balls?since=<seq>` | `{ balls }`, every ball after `seq`, in order |
-| `WS /ws?matchId=<id>&since=<seq>` | messages: `hello`, `ball` (increasing `seq`), `ready`, `commentary`, `chat`, `leaderboard`, `summary`, `overStart`, `overEnd` |
-| `POST /api/matches/:id/predictions` | `{ innings, over, bucket }`, bucket `0-5` / `6-10` / `11+` |
-| `GET /api/matches/:id/leaderboard` | ranked fans |
-| `POST /api/matches/:id/chat` | `{ text }`; 429 over 5 messages per 10 s, 422 when moderation blocks |
-| `POST /api/matches/:id/ask` | `{ question }` gives `{ answer }` |
-| `POST /api/matches/:id/simulate` | admin only, `{ count }` bowls extra balls now |
-| `GET /api/matches/:id/summaries` | AI innings summaries with 3 highlights |
-| `POST /api/push/subscribe` | Web Push subscription for wicket alerts |
-
-## Feature status
-
-| Requirement | Status | Evidence |
-|---|---|---|
-| M1 Auth and roles (fan, admin enforced on the server) | Done | contract tests for 401, 403, role escalation |
-| M2 Live feed, sequenced balls, correct scorecard | Done | engine and scorecard unit tests |
-| M3 Realtime fan-out under 1 s, replay on reconnect | Done | 50-client load test, browser offline/reconnect check |
-| M4 Predictions: lock, one per over, scoring, live leaderboard | Done | race and scoring tests |
-| M5 Fan chat: realtime, 5 per 10 s, AI moderation (422) | Done | contract tests, browser check |
-| M6a AI commentary for every ball, never blocking | Done | grounded batch generation with template fallback |
-| M6b Ask the match, grounded, refuses the rest | Done | answer and refusal tests |
-| M7 Responsive UI, states, keyboard and screen reader basics | Done | axe-core audit with zero violations on every tab |
-| G1 Two instances with Redis pub/sub | Done | cluster test incl. failover, Docker Compose run |
-| G2 AI innings summary with 3 highlights | Done | summaries endpoint and tests |
-| Bonus: wicket push, offline PWA, voice Ask | Done | push mocked at the push service, offline reload and voice stubbed in the browser test |
-
-## Test logins
-
-- **Fan:** sign up in the app (any email, password of 8 or more characters), or `POST /api/auth/signup`.
-- **Admin:** email from `ADMIN_EMAIL`, password from `ADMIN_PASSWORD` (see `.env.example`). Local development defaults are `admin@krikbuzz.live` / `admin12345` when no `.env` overrides them. Admin-only call: `POST /api/matches/demo/simulate` with `{ "count": 10 }`.
-- Deployed credentials: _add the ones you give evaluators here_.
-
-## AI usage log
-
-**AI used to build this project.** The code, tests and documentation were produced with an AI coding assistant (Claude Code) working in this repository, directed and reviewed by the repository owner. This includes the architecture, server, frontend, tests and scripts. All commits are made under the owner's account.
-
-**AI used inside the product** (Groq `openai/gpt-oss-120b` and `openai/gpt-oss-20b`, with Gemini `gemini-3.1-flash-lite` as fallback):
-
-| Feature | What the model does | Guardrails |
-|---|---|---|
-| Ball commentary | One request per innings writes one line per delivery from that delivery's data | Every number, number word, ordinal and player name is checked against the delivery; otherwise a template line is used |
-| Chat moderation | Classifies messages the local filter allowed | Local filter runs first; fails closed on the local filter if the model is down |
-| Ask the match | Routes a question to fixed data queries when keywords do not, then phrases the returned facts | Answers are checked against the facts; out-of-scope and injection attempts are refused before any model call |
-| Innings summary | Writes a summary and 3 highlights from innings stats | Same grounding check, template fallback |
-
-Models and quotas are tracked per model; with no key set everything runs on the template fallbacks.
-
-## How it works
-
-**Data model.** Every delivery is a row `(match_id, seq)` with innings, over, legal flag, runs, extras, wicket info and the running score after the ball. `seq` is assigned in memory and is gapless per match; the database write is queued in order and never sits on the fan-out path. Overs count legal balls only (wides and no-balls do not advance the over). The demo plays 5-over innings, two per game, and loops: innings numbers and `seq` keep increasing forever.
-
-**How a reconnecting fan gets missed balls.** The client keeps the last `seq` it saw and reconnects to `/ws?since=<seq>`. The server registers the socket as *not ready*, reads every ball after `seq` (memory window, falling back to Postgres) and sends them in order. Balls that go live during the replay are buffered for that socket, then flushed after the replay with anything `<= lastSent` dropped. Only then is the socket marked ready and sent `ready`. No gaps, no reordering, no duplicates; the client also ignores any `seq` it already has.
-
-**Realtime path.** A ball is appended in memory, serialized once, and written to every socket in the match room, in the same tick. Postgres, commentary and scoring all happen after that. Measured locally with 50 clients: max fan-out spread 14 ms, with a mid-test drop and replay of 25 clients (`node scripts/loadtest.mjs ws://host 50 30`).
-
-**Predictions.** Fans predict the runs bucket of an over; the over locks the moment its first ball is bowled (server position, re-checked after the insert so a race cannot sneak in). `unique (user, match, innings, over)` makes double predictions impossible even under concurrent requests. When an over ends it is scored once (`points is null` guard): 10 for the right bucket, 3 for the adjacent one. The leaderboard is pushed over the socket.
-
-**Chat.** Sliding-window limiter (5 per 10 s per user, 429 with `Retry-After`), then moderation: a normalising local filter (leetspeak, repeated letters, spaced letters) plus an LLM check; if the LLM is down it fails closed on the local filter. Blocked messages are never stored and return 422.
-
-**How the AI is stopped from inventing stats.**
-- Commentary is generated from ball data only. The simulator plans each innings up front, so one LLM request writes a line for every delivery of the innings (about 35 lines for one request, which is what makes AI commentary for every ball affordable on a free quota). Each line is validated against its own delivery: every number and number word (including ordinals like "second") must appear in that delivery's data, and player names must be the batter, bowler or dismissed player. A line that fails, or any ball when the quota is gone or the LLM is down, gets a template line built from the same data. The ball is on every screen first; commentary arrives as a separate `commentary` message keyed by `seq`, so it can never block the feed.
-- "Ask the match" never lets the model recall numbers. A router picks from a fixed catalogue of queries (top scorer, score, bowlers, player stats, wickets, boundaries, extras, chase, prediction leaders), the server runs them against stored data, and the model may only phrase the returned facts. A grounding check rejects any answer containing a number or name not in those facts and falls back to a template. Questions outside the catalogue (the future, other matches, history, prompt injection) get an explicit refusal.
-- Innings summaries use the same facts-only plus validation approach.
-
-**What breaks first at 100,000 fans.**
-1. One Node process holding all sockets: memory per socket and the per-ball send loop, then the event loop. Mitigation already built: serialize once, no per-socket work beyond `send`, buffered-amount guard, `REDIS_URL` runs N instances that share events over Redis pub/sub, with one leader (Postgres advisory lock) running the simulator, scoring and AI.
-2. The 3-second thundering herd of HTTP reads and reconnect storms: snapshots are tiny, clients back off with jitter, and `since` replay is served from memory.
-3. Postgres: chat writes and leaderboard queries. Next steps are batching chat inserts, caching the leaderboard for a second, and moving the chat rate limiter to Redis (it is per instance today).
-4. LLM quota: free Groq keys allow about 100 requests per model per day. Commentary costs one request per innings (not per ball), limits are tracked per model from the response headers with automatic fallback to the second model (and Gemini if configured), and moderation, Ask and summaries keep protected reserves. Set `LLM_COMMENTARY=off` to use templates only.
-
-## Tests
+### 3. Start the database
 
 ```bash
-npm test             # unit and contract tests (server and web), needs `npm run db`
-npm run e2e          # real browser (Edge) end to end run: UI flows, axe accessibility audit, offline
-npm run cluster-test # two server processes + Redis (needs Redis on localhost:6379)
-npm run loadtest -- ws://localhost:3000 50 30   # 50 WebSocket clients with a drop and replay
+npm run db
 ```
 
-- **Unit and contract (79 tests):** scoring engine and scorecard maths, innings planning, prediction rules, rate limiter, moderation filter, grounding validators, auth and roles, matches and replay, predictions (locking, duplicates, races, scoring), chat (422, 429, Unicode), Ask (answers and refusals), wicket push (mocked push service), WebSocket hub (ordering, replay during live traffic, 50 clients under 1 s), frontend formatting helpers.
-- **Browser end to end (29 checks):** drives the production build in a real browser. It signs up through the UI, predicts, chats (blocked and rate limited), uses Ask and voice Ask (stubbed speech engine), enables wicket alerts (stubbed push service), runs axe-core (WCAG 2 A/AA and best practices) on every tab at mobile and desktop sizes with zero violations, drops the network and checks that the feed refills with every missed ball in order, and reloads offline to confirm the service worker serves the cached scorecard.
-- **Cluster (14 checks):** two Node processes share Postgres and Redis. One is elected leader, 40 clients split across both see the same gapless stream, chat posted on one instance reaches clients on the other, `/simulate` sent to the follower is forwarded to the leader, and killing the leader hands over in about a second with no gaps or duplicates and working replay. `docker compose up --build` runs the same topology in containers.
+This starts the embedded PostgreSQL database on port `54329`.
 
-## Manual check list
+If you already have PostgreSQL, you can skip this step and configure your own `DATABASE_URL`.
 
-1. Open the app on a phone-sized window: the score, over chips and feed update on their own about every 3 seconds.
-2. DevTools, Network, Offline for 20 s, then Online: the banner shows, then the missed balls appear in order with no duplicates.
-3. Log in, predict a bucket for the open over, try to predict again (rejected), wait for the over to end and watch the result and leaderboard.
-4. Chat: send 6 messages quickly (the 6th is blocked with a cooldown); send abuse (blocked).
-5. Ask: "who is the top scorer?" (matches the scorecard), "who will win the world cup?" (refused).
-6. Admin: log in as admin and `POST /api/matches/demo/simulate` with `{ "count": 12 }`; as a fan it returns 403.
-7. Bell icon: enable wicket alerts, then wait for a wicket. Install the PWA, go offline and reload: the last scorecard is still shown.
+### 4. Configure environment variables
 
-## Layout
+```bash
+cp .env.example .env
+```
 
-`server/src` API, hub, engine, AI. `server/test` unit and contract tests. `web/src` the React app. `scripts` load test and icon generator.
+Update your `.env` file with the required configuration.
+
+For AI features, add either:
+
+```env
+GROQ_API_KEY=your_groq_api_key
+```
+
+or
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+The application works even without an AI API key. It automatically uses built-in deterministic logic for commentary, moderation, and match questions.
+
+For admin access, configure:
+
+```env
+ADMIN_EMAIL=admin@krikbuzz.live
+ADMIN_PASSWORD=your_admin_password
+```
+
+Development defaults are provided automatically. Production requires explicit admin credentials.
+
+### 5. Start the application
+
+Start the backend, WebSocket server, and match simulator:
+
+```bash
+npm run dev
+```
+
+In another terminal, start the frontend:
+
+```bash
+npm run dev:web
+```
+
+Open the application:
+
+**http://localhost:5173**
+
+## 🏗️ System Architecture
+
+Krikbuzz Live uses a real-time event-driven architecture.
+
+```text
+                 React + Vite Frontend
+                          |
+                    HTTP / WebSocket
+                          |
+                  Fastify API Server
+                          |
+              +-----------+-----------+
+              |           |           |
+           Match       Prediction     AI
+           Engine       Engine       Services
+              |           |           |
+              +-----------+-----------+
+                          |
+                      PostgreSQL
+                          |
+                    Redis Pub/Sub
+                   (Cluster Mode)
+```
+
+### How the application works
+
+1. The match simulator generates cricket deliveries.
+2. Each delivery is assigned a unique, increasing sequence number.
+3. The ball is immediately broadcast to connected users through WebSockets.
+4. The database stores the delivery and updated match information asynchronously.
+5. AI commentary is generated separately and sent to users when ready.
+6. Fans can submit predictions, chat, and ask questions about the match.
+7. When an over finishes, predictions are evaluated and leaderboard scores are updated.
+
+## ⚡ Real-Time Match Updates
+
+The application uses WebSockets to deliver match updates without requiring users to refresh the page.
+
+Every ball receives a unique `seq` number, which helps maintain the correct delivery order.
+
+### Handling reconnections
+
+If a user loses their internet connection, the application remembers the last ball they received.
+
+When they reconnect:
+
+1. The client sends its last received sequence number.
+2. The server retrieves all missing deliveries.
+3. New deliveries are temporarily buffered during replay.
+4. Missing deliveries are sent in the correct order.
+5. Duplicate deliveries are removed.
+6. Live updates resume normally.
+
+This ensures users don't miss balls or receive duplicate events after reconnecting.
+
+### Performance
+
+The real-time broadcasting system was tested locally with 50 WebSocket clients.
+
+- Maximum fan-out spread: 14 ms.
+- Tested client disconnections and reconnections.
+- Successfully replayed missed deliveries for 25 reconnecting clients.
+- Ball broadcasting does not wait for database writes or AI responses.
+
+## 🤖 AI Features
+
+Krikbuzz Live uses LLMs to improve the match experience while keeping cricket statistics accurate.
+
+### 1. AI Commentary
+
+Instead of making an AI request for every ball, the simulator plans an innings in advance.
+
+The system generates commentary for the entire innings in a single LLM request.
+
+Every generated commentary line is checked against the actual delivery data.
+
+- Numbers must match the delivery.
+- Player names must belong to the actual players involved.
+- Invalid commentary is replaced with a data-driven template.
+- AI failures never interrupt live score updates.
+
+### 2. Ask the Match
+
+Fans can ask questions such as:
+
+- Who is the top scorer?
+- What is the current score?
+- How many wickets have fallen?
+- Who is bowling?
+- How many boundaries have been scored?
+
+The system uses a predefined catalogue of supported questions and retrieves answers from stored match data.
+
+The LLM only helps explain the retrieved information. It cannot independently invent match statistics.
+
+Questions about unrelated matches, future events, or unsupported information receive an appropriate refusal.
+
+### 3. AI Moderation
+
+Fan chat messages pass through two moderation layers:
+
+- A local text filter that detects abusive language, including modified spellings and repeated characters.
+- An optional LLM-based moderation check.
+
+If the AI service is unavailable, the local moderation system continues protecting the chat.
+
+Blocked messages are never stored in the database.
+
+## 🎯 Prediction System
+
+Fans can predict how many runs will be scored in an upcoming over.
+
+Available prediction options:
+
+| Prediction | Runs |
+|---|---|
+| 0–5 | Low scoring over |
+| 6–10 | Medium scoring over |
+| 11+ | High scoring over |
+
+### Scoring rules
+
+- Correct prediction: **10 points**
+- Adjacent prediction: **3 points**
+- Incorrect prediction: **0 points**
+
+Each user can submit only one prediction per over.
+
+Predictions automatically lock when the first ball of the over is bowled. Once the over finishes, the system evaluates predictions and updates the leaderboard.
+
+## 💬 Fan Chat
+
+Users can interact with other cricket fans through live chat.
+
+Chat protection includes:
+
+- Maximum 5 messages per 10 seconds per user.
+- Automatic rate limiting.
+- Spam and abusive-language detection.
+- LLM-based moderation when configured.
+- Blocked messages are not saved.
+
+API responses:
+
+- `429`: Message rate limit exceeded.
+- `422`: Message rejected by moderation.
+
+## 📡 API Endpoints
+
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/signup` | Register a new fan |
+| POST | `/api/auth/login` | Log in and receive a JWT |
+
+### Matches
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Check server health |
+| GET | `/api/matches` | Get available matches |
+| GET | `/api/matches/:id` | Get match details and scorecard |
+| GET | `/api/matches/:id/balls?since=:seq` | Retrieve missed deliveries |
+
+### Real-Time Updates
+
+| Method | Endpoint | Description |
+|---|---|---|
+| WS | `/ws?matchId=:id&since=:seq` | Subscribe to live match updates |
+
+Supported WebSocket events include:
+
+`hello`, `ball`, `ready`, `commentary`, `chat`, `leaderboard`, `summary`, `overStart`, and `overEnd`.
+
+### Predictions and Leaderboard
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/matches/:id/predictions` | Submit an over prediction |
+| GET | `/api/matches/:id/leaderboard` | Get ranked fans |
+
+Prediction request:
+
+```json
+{
+  "innings": 1,
+  "over": 2,
+  "bucket": "6-10"
+}
+```
+
+### Chat and AI
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/matches/:id/chat` | Send a chat message |
+| POST | `/api/matches/:id/ask` | Ask a question about the match |
+| GET | `/api/matches/:id/summaries` | Get innings summaries |
+
+Ask request:
+
+```json
+{
+  "question": "Who is the top scorer?"
+}
+```
+
+### Admin and Notifications
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/matches/:id/simulate` | Generate additional balls (admin only) |
+| POST | `/api/push/subscribe` | Subscribe to wicket notifications |
+
+## 📈 Scaling to 100,000 Fans
+
+The application includes a distributed architecture designed to support multiple server instances.
+
+### Current architecture
+
+- Multiple Node.js instances can run simultaneously.
+- Redis Pub/Sub distributes events across instances.
+- PostgreSQL advisory locks elect one instance as the leader.
+- Only the leader runs match simulation, AI commentary, and prediction scoring.
+- Fans connected to different instances receive the same match updates.
+
+### Potential bottlenecks and improvements
+
+| Bottleneck | Improvement |
+|---|---|
+| Large number of WebSocket connections | Run multiple instances |
+| Frequent reconnects | Replay from memory with exponential backoff and jitter |
+| Database write load | Batch chat inserts |
+| Leaderboard queries | Cache leaderboard results |
+| Chat rate limiting | Move rate limiter to Redis |
+| AI API limits | Track quotas and use automatic model fallback |
+
+The system also supports disabling AI commentary:
+
+```env
+LLM_COMMENTARY=off
+```
+
+This switches commentary to deterministic templates.
+
+## 🧪 Testing
+
+The project includes unit tests, API contract tests, browser end-to-end tests, and distributed-system tests.
+
+Run the test suites using:
+
+```bash
+# Unit and contract tests
+npm test
+
+# Browser end-to-end tests
+npm run e2e
+
+# Multi-instance cluster tests
+npm run cluster-test
+
+# WebSocket load test
+npm run loadtest -- ws://localhost:3000 50 30
+```
+
+### Test Coverage
+
+| Test Suite | Coverage |
+|---|---|
+| Unit & Contract | 79 tests |
+| Browser E2E | 29 checks |
+| Cluster | 14 checks |
+
+**Important scenarios covered:**
+
+- Cricket scoring and scorecard calculations.
+- Prediction locking, duplicate prevention, and scoring.
+- Chat moderation and rate limiting.
+- AI response validation and unsupported questions.
+- WebSocket event ordering and missed-ball replay.
+- Concurrent users and reconnect handling.
+- Multi-instance event synchronization.
+- Leader election and automatic failover.
+- Accessibility checks using axe-core.
+- Offline PWA functionality.
+
+## 🔍 Manual Testing
+
+You can verify the main application features using these steps:
+
+1. Open the application and watch the scoreboard update automatically every 3 seconds.
+2. Disconnect your internet using DevTools and reconnect after 20 seconds. Check whether missed balls appear in the correct order.
+3. Create an account and submit a prediction for the current over.
+4. Try submitting another prediction for the same over. It should be rejected.
+5. Send multiple chat messages quickly and verify that rate limiting works.
+6. Send an abusive message and check that moderation blocks it.
+7. Ask the match questions such as "Who is the top scorer?"
+8. Ask an unrelated question such as "Who will win the World Cup?" and verify that the system refuses to guess.
+9. Log in as an admin and test the simulation endpoint:
+
+```bash
+POST /api/matches/demo/simulate
+```
+
+Request body:
+
+```json
+{
+  "count": 12
+}
+```
+
+10. Enable wicket notifications and verify that browser notifications work.
+11. Install the PWA, disconnect the internet, and reload the application to check the cached scorecard.
+
+## 🐳 Production & Docker
+
+Build and start the production application:
+
+```bash
+npm run build
+npm start
+```
+
+The production server serves the API, WebSocket connections, and built frontend from a single port.
+
+For the distributed Docker setup:
+
+```bash
+docker compose up --build
+```
+
+This starts:
+
+- Two application instances.
+- PostgreSQL.
+- Redis.
+
+The application instances are available on ports `3001` and `3002`.
+
+## 📁 Project Structure
+
+```text
+krikbuzz-live/
+│
+├── server/
+│   ├── src/
+│   │   ├── API routes
+│   │   ├── WebSocket hub
+│   │   ├── Match engine
+│   │   └── AI services
+│   │
+│   └── test/
+│       └── Unit and contract tests
+│
+├── web/
+│   └── src/
+│       └── React application
+│
+├── scripts/
+│   ├── Load testing
+│   └── Icon generation
+│
+├── docker-compose.yml
+├── package.json
+└── README.md
+```
+
+## 💡 Project Highlights
+
+Krikbuzz Live is built around a few important engineering ideas:
+
+- Real-time communication using WebSockets.
+- Reliable event ordering and missed-event recovery.
+- AI-generated commentary with strict data validation.
+- Database-backed prediction and leaderboard systems.
+- Secure chat with rate limiting and moderation.
+- Distributed event handling using Redis Pub/Sub.
+- Leader election and automatic failover.
+- Offline-first PWA support.
+- Comprehensive testing across frontend, backend, and distributed infrastructure.
+
+**Built with TypeScript, React, Node.js, PostgreSQL, Redis, and AI.**
